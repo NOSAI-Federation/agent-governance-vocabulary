@@ -71,6 +71,7 @@ verification:
     cited in this crosswalk are unsigned.
   related_example:
     source: https://github.com/Poke-nushi/Verifiable-Agent-Trust-Envelope/blob/d96d31a2ecadca90a5c79cb8d3668e5390ee0177/docs/interop/receipt-protocol-store-reuse.md
+    developer_report: https://github.com/Poke-nushi/Verifiable-Agent-Trust-Envelope/issues/2#issuecomment-6097856240
     notes: >-
       In a separate trial, the Receipt Protocol developer retrieved the two R17
       receipts from an in-memory store and ran VATE's existing checker on them.
@@ -99,13 +100,14 @@ signal_types:
       decision by the recipient.
 
   settlement_witness:
-    internal: "The runtime's reported purchase outcome"
+    internal: "A synthetic post-execution receipt representing the purchase outcome"
     match: false_analog
     source_path: "reference/request-binding/examples/purchase-cap/post-execution.json#/result/outcome"
     notes: >-
-      The agent's runtime reports success and a USD 24.50 side effect. The link to
-      the permitted operation identifies which purchase the runtime is reporting.
-      The example supplies no signed verdict that a payment settled on the expected terms.
+      The synthetic record represents a successful USD 24.50 purchase and links
+      that outcome to the admission that set the USD 25 cap. The example makes
+      no purchase and supplies no signed verdict on whether payment settled on
+      the expected terms.
 
   bilateral_receipt:
     internal: "A post-execution receipt referring to a separate admission receipt"
@@ -149,7 +151,7 @@ signal_types:
     notes: "The result describes one operation. Neither record rates task performance against a wallet identity."
   peer_review:
     match: no_mapping
-    notes: "The result in this pair is a runtime report. Neither record contains the delegator's review of the executor's delivery."
+    notes: "Neither the synthetic outcome record nor the admission receipt contains the delegator's review of the executor's work."
   completion_ratio:
     match: no_mapping
     notes: "Neither record counts completed and total delegations over an observation window."
