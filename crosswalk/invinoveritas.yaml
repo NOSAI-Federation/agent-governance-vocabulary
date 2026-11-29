@@ -101,52 +101,52 @@ signal_types:
   wallet_state:
     canonical: wallet_state
     match: no_mapping
-    notes: "Not issued. Receipts read token Transfer logs and authorization state for one settlement, not holdings."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no attestation of balances, holdings or identity attachments was found. Payment receipts read the token Transfer logs and authorization state of one settlement, not a wallet's holdings."
   behavioral_trust:
     canonical: behavioral_trust
     match: no_mapping
-    notes: "Not issued. The public ledger records verdicts and outcomes, but no behavioral score is signed."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no scored trust assessment was found. The public ledger records verdicts and their outcomes, but no score derived from them is signed."
   wallet_intelligence:
     canonical: wallet_intelligence
     match: no_mapping
-    notes: "Not issued."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no classification of wallet activity (sybil signals, volume patterns, sanctions proximity) was found."
   reasoning_integrity:
     canonical: reasoning_integrity
     match: no_mapping
-    notes: "Not issued. A verdict commits to its review model and prompt template hashes, but does not attest the integrity of another agent's reasoning."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no attestation of the integrity of an agent's reasoning was found. A verdict commits to the hashes of its own review model and prompt template, not to the reasoning of the agent it reviews."
   compliance_risk:
     canonical: compliance_risk
     match: no_mapping
-    notes: "Not issued. No scored exposure is emitted."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no scored exposure assessment of a counterparty was found."
   passport_grade:
     canonical: passport_grade
     match: no_mapping
-    notes: "Not issued. Verdicts bind a key, not a graded identity."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no composite trust grade from passport issuance evidence was found. Verdicts bind a signing key, not a graded identity."
   trust_verification:
     canonical: trust_verification
     match: no_mapping
-    notes: "Not issued. No KYC or identity grade."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no identity verification status (grade, KYC presence, principal endorsement) was found."
   security_posture:
     canonical: security_posture
     match: no_mapping
-    notes: "Not issued."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no signed security assessment whose subject is a repo, commit or output was found."
   job_performance:
     canonical: job_performance
     match: no_mapping
-    notes: "Not issued. The definition is a wallet-bound assessment of completed task outcomes; no artifact in the cited sources binds an assessment to a wallet."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no wallet-bound assessment of completed task outcomes was found. No artifact binds an assessment to a wallet."
   completion_ratio:
     canonical: completion_ratio
     match: no_mapping
-    notes: "Not issued. No aggregate over a window is signed."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no ratio of completed delegations over an observation window was found. No aggregate over a window is signed."
   entity_continuity:
     canonical: entity_continuity
     match: no_mapping
-    notes: "Not issued."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no proof that one agent identity persists across a key rotation, host migration or execution change was found."
   cognitive_attestation:
     canonical: cognitive_attestation
     match: no_mapping
-    notes: "Not issued."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no signed commitment to a structural property of an agent's reasoning state at decision time was found."
   bilateral_receipt:
     canonical: bilateral_receipt
     match: no_mapping
-    notes: "Not issued. Every artifact is signed by the checker alone; no counterparty co-signs."
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no co-signed receipt was found. Every artifact is signed by the checker key alone; no counterparty co-signs."
