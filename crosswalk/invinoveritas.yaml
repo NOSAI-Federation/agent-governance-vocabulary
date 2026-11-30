@@ -75,7 +75,7 @@ signal_types:
     internal: invinoveritas.verdict_proof.v1
     match: partial
     evidence: emitted
-    source_path: "https://github.com/babyblueviper1/invinoveritas/blob/ea7bb174cb721f8fce7ad74256249dbbe9dfb56a/examples/l402-verdict-gate/tests/fixtures/exhibit3_approve_settled.json#review_response.proof.event.content"
+    source_path: "https://github.com/babyblueviper1/invinoveritas/blob/ea7bb174cb721f8fce7ad74256249dbbe9dfb56a/examples/payment-receipt/exhibit3_settled_receipt.json#request.event.content"
     notes: |
       A signed pre-action review verdict (approve / approve_with_concerns /
       reject) bound to the action by action_binding_args_hash and
