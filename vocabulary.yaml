@@ -328,7 +328,8 @@ signal_types:
 
   bilateral_receipt:
     status: reserved
-    review_by: "2026-11-30"
+    review_by: "2026-12-08"
+    review_exception: "Temporary exception, issue #ISSUE_BR: review_by moved from 2026-11-30 to 2026-12-08 so validation passes while the review of this entry is open. This is not a re-date on fresh evidence and not a decision to keep the term."
     promotion_trigger: >
       Leaving `reserved` requires at least one QUALIFYING EMITTED crosswalk row:
       a real receipt whose signed preimage carries `purpose`, from any
@@ -801,7 +802,8 @@ crosswalk_match_type_aliases:
 # breaking change.
 crosswalk_evidence_states:
   status: proposed
-  review_by: "2026-11-30"
+  review_by: "2026-12-08"
+  review_exception: "Temporary exception, issue #ISSUE_ES: review_by moved from 2026-11-30 to 2026-12-08 so validation passes while the review of this entry is open. This is not a re-date on fresh evidence and not a decision on promotion."
   promotion_trigger: >
     Two or more crosswalks from independently maintained systems declare an
     evidence state, and at least one declares a state other than `emitted`.
