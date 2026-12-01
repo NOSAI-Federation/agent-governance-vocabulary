@@ -477,13 +477,18 @@ descriptor_dimensions:
       third party is a stronger property and is stated separately.
       Replay is possible only while the required inputs and evaluator remain
       available to the stated audience. A missing input produces replay
-      unavailable, never a reproduced pass or fail.
+      unavailable, never a reproduced pass or fail. A checker may also report a
+      missing or out-of-order input as a fault in the record, provided it states
+      that the historical determination was not reproduced.
       The crosswalk must point to vectors for three cases: the historical
       determination reproduced, a changed bound input rejected even when it would
       yield the same verdict, and a missing input reported as replay unavailable.
       fingerprint_only: supplied artifacts can be checked against the record's
       input commitments, but historical recomputation has not been shown. Input
-      hashes alone support this value when their binding is established. Bound
+      hashes alone support this value when their binding is established.
+      Binding is established when the issuer computes each hash from the input
+      it evaluated. A hash of an identifier, or a hash supplied by the caller and
+      passed through, does not establish it. Bound
       inputs that are retained may support decision_replay once its criteria are
       met.
       Rendering a recorded decision does not establish decision_replay.
