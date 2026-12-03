@@ -1,0 +1,81 @@
+{
+  "scope": {
+    "profile": "nobulex",
+    "normative_status": "non_normative",
+    "source_crosswalk": "crosswalk/nobulex.yaml",
+    "calibration_owner": "Arian Gogani (Nobulex implementer, crosswalk/nobulex.yaml maintainer)",
+    "evidence_basis": "Negative conformance vectors derived from the positive specimen by single-field mutation (purpose stripped, signature forged, preimage altered); each must fail verification. Published so a third party can independently check the bilateral_receipt row; non-normative for any external specification."
+  },
+  "positive_specimen": "trustmere_bilateral_receipt_specimen.json",
+  "negative_vectors": [
+    {
+      "name": "tampered_purpose",
+      "expect": "FAIL",
+      "why": "purpose is inside the signed preimage; both signatures break",
+      "receipt": {
+        "preimage": {
+          "schema": "trustmere-bilateral-v1",
+          "purpose": "altered_purpose",
+          "action_ref": "1c8ce2bdf7b74309000000000000000000000000000000000000000000000000",
+          "issued_at": 1796140800,
+          "party_a": "97011f981a20122fae00007c2631ed65bc79f465a0291e19584a1f4cc77125d9",
+          "party_b": "fcd105cf560e36c87c1b04495c3456d8167716bb1f494d9ce8eb7dfdda17783c",
+          "details": {
+            "order": "ORD-1001",
+            "amount_cents": 8000
+          }
+        },
+        "preimage_hash": "3b1271ef820d7ea0e2a5c1e9b05aabf5b8f25590e70c6345672bd22e96c1abf8",
+        "signature_a": "32291f23f54508dc4828d5b8eef15d0452671143afaff9760dd832d14a59920f009daff9e9f9e7bc6a0face14c84f148aaa637068a25552a03fe48d0a5a54504",
+        "signature_b": "9303140b6b3055760ee6d6205ca23240f0f5e828908f31ee27f19a0de195eb38cc66c7203eccbecce5657f7e9c329b3d55e5460c37205c0f51bc36459b5d3507"
+      },
+      "verdict": "preimage does not match its hash"
+    },
+    {
+      "name": "single_signature",
+      "expect": "FAIL",
+      "why": "two signatures somewhere is not two signatures over one preimage",
+      "receipt": {
+        "preimage": {
+          "schema": "trustmere-bilateral-v1",
+          "purpose": "refund_settlement_acknowledgement",
+          "action_ref": "1c8ce2bdf7b74309000000000000000000000000000000000000000000000000",
+          "issued_at": 1796140800,
+          "party_a": "97011f981a20122fae00007c2631ed65bc79f465a0291e19584a1f4cc77125d9",
+          "party_b": "fcd105cf560e36c87c1b04495c3456d8167716bb1f494d9ce8eb7dfdda17783c",
+          "details": {
+            "order": "ORD-1001",
+            "amount_cents": 8000
+          }
+        },
+        "preimage_hash": "3b1271ef820d7ea0e2a5c1e9b05aabf5b8f25590e70c6345672bd22e96c1abf8",
+        "signature_a": "32291f23f54508dc4828d5b8eef15d0452671143afaff9760dd832d14a59920f009daff9e9f9e7bc6a0face14c84f148aaa637068a25552a03fe48d0a5a54504",
+        "signature_b": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "verdict": "party B signature invalid over the canonical preimage"
+    },
+    {
+      "name": "wrong_key_substituted",
+      "expect": "FAIL",
+      "why": "re-hashing after swapping a party key cannot re-sign for party A or B",
+      "receipt": {
+        "preimage": {
+          "schema": "trustmere-bilateral-v1",
+          "purpose": "refund_settlement_acknowledgement",
+          "action_ref": "1c8ce2bdf7b74309000000000000000000000000000000000000000000000000",
+          "issued_at": 1796140800,
+          "party_a": "97011f981a20122fae00007c2631ed65bc79f465a0291e19584a1f4cc77125d9",
+          "party_b": "62a7fdca79570e549827ac56c230accc83790fed4c374e0aa40a172158582966",
+          "details": {
+            "order": "ORD-1001",
+            "amount_cents": 8000
+          }
+        },
+        "preimage_hash": "cea373fa364551f02de232bda2e3e08dd3d258de157eea3e668d5ac8c5aef0df",
+        "signature_a": "32291f23f54508dc4828d5b8eef15d0452671143afaff9760dd832d14a59920f009daff9e9f9e7bc6a0face14c84f148aaa637068a25552a03fe48d0a5a54504",
+        "signature_b": "9303140b6b3055760ee6d6205ca23240f0f5e828908f31ee27f19a0de195eb38cc66c7203eccbecce5657f7e9c329b3d55e5460c37205c0f51bc36459b5d3507"
+      },
+      "verdict": "party A signature invalid over the canonical preimage"
+    }
+  ]
+}

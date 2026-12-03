@@ -338,3 +338,25 @@ derivation_lineage:
     action derives from multiple sources with different governance
     requirements, the most restrictive governance applies (monotonicity
     constraint per Aman Sharma's composition semantics).
+
+  bilateral_receipt:
+    nobulex_term: "Trustmere bilateral receipt (nobulex lineage)"
+    nobulex_field: "preimage (purpose, action_ref, issued_at, party_a, party_b) + signature_a + signature_b"
+    match: exact
+    evidence: emitted
+    source_path: "fixtures/nobulex-bilateral/specimen-wallclock.json#/preimage/purpose"
+    notes: >-
+      Both parties' Ed25519 signatures are computed over one JCS (RFC 8785)
+      canonical preimage; purpose is emitted and signed inside that preimage,
+      not carried as registry metadata. action_ref is a content-addressed
+      SHA-256 reference to the prior event (the refund_executed_within_mandate
+      action-ref-v1 vector independently confirmed in
+      giskard09/action-ref-conformance#1). issued_at is signed at the envelope
+      level. Verification requires only the two public keys embedded in the
+      preimage: recompute SHA-256 over JCS(preimage), compare preimage_hash,
+      verify each signature over the same bytes. Negative vectors (tampered
+      purpose, single signature, substituted key) are published alongside the
+      specimen in fixtures/nobulex-bilateral/negative-vectors.json. Generation
+      path: trustmere.bilateral.make_bilateral_receipt (Trustmere continues the
+      nobulex receipt work; independent verification of this specimen's
+      signatures and hash recorded in issue #300).
