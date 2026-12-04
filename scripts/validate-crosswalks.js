@@ -619,31 +619,54 @@ function replayClassShapeOk(rc) {
   return Array.isArray(rc) && rc.every(v => typeof v === 'string')
 }
 
+// Display form of a structural path, for messages only. Plain keys and array
+// indices are joined with dots; any other key (empty, or containing a dot,
+// bracket, quote or space) is written as ["..."], so two different paths never
+// print the same. No decision reads this string: the definitions exemption
+// below compares the path array itself.
+const PLAIN_PATH_KEY = /^[A-Za-z0-9_-]+$/
+function formatReplayPath(segments) {
+  let out = ''
+  for (const seg of segments) {
+    if (typeof seg === 'number') out += out === '' ? String(seg) : `.${seg}`
+    else if (PLAIN_PATH_KEY.test(seg)) out += out === '' ? seg : `.${seg}`
+    else out += `[${JSON.stringify(seg)}]`
+  }
+  return out
+}
+
 function validateReplayAssessments(doc, file, { isVocabulary = false } = {}) {
   const ancestors = new Set()
-  const join = (prefix, key) => (prefix === '' ? String(key) : `${prefix}.${key}`)
-  const walk = (node, prefix, parentPrefix) => {
+  // segments: the structural path from the document root, string keys for
+  // mapping entries and numbers for array indices.
+  const walk = (node, segments) => {
     if (!node || typeof node !== 'object' || ancestors.has(node)) return
     ancestors.add(node)
     if (Array.isArray(node)) {
-      node.forEach((item, i) => walk(item, join(prefix, i), prefix))
+      node.forEach((item, i) => walk(item, segments.concat([i])))
     } else {
-      // vocabulary.yaml: the top-level descriptor_dimensions object holds the
-      // replay_class definition; its children are dimension definitions.
-      const isDefinitions = isVocabulary && prefix === 'descriptor_dimensions'
-      const isDimensionDef = isVocabulary && parentPrefix === 'descriptor_dimensions'
+      // vocabulary.yaml: the object that is the root mapping's own
+      // descriptor_dimensions value holds the replay_class definition, and its
+      // direct children are dimension definitions. Decided on the path array
+      // (length 1 or 2, first segment the string key descriptor_dimensions at
+      // the root), never on a joined string: a root key "" or
+      // "descriptor_dimensions.example" must not alias these locations.
+      const underDefinitions = isVocabulary && segments[0] === 'descriptor_dimensions'
+      const isDefinitions = underDefinitions && segments.length === 1
+      const isDimensionDef = underDefinitions && segments.length === 2
       const hasRc = own(node, 'replay_class')
+      const at = formatReplayPath(segments)
       if (hasRc && !isDefinitions && !replayClassShapeOk(node.replay_class)) {
-        err(file, `${join(prefix, 'replay_class')}: must be a string or a flat list of strings, got ${JSON.stringify(node.replay_class)}`)
+        err(file, `${formatReplayPath(segments.concat(['replay_class']))}: must be a string or a flat list of strings, got ${JSON.stringify(node.replay_class)}`)
       }
       if (!isDefinitions && !isDimensionDef && (hasRc || own(node, 'replay_class_assessment') || own(node, 'replay_class_assessment_ref'))) {
-        checkReplayAssessment(node, file, prefix)
+        checkReplayAssessment(node, file, at)
       }
-      for (const [k, v] of Object.entries(node)) walk(v, join(prefix, k), prefix)
+      for (const [k, v] of Object.entries(node)) walk(v, segments.concat([k]))
     }
     ancestors.delete(node)
   }
-  walk(doc, '', null)
+  walk(doc, [])
 }
 
 // Prose annotations that may sit beside descriptor values: `note`, `notes`,

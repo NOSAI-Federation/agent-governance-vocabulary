@@ -683,6 +683,51 @@ for (const [label, value, shown] of [
   }
 }
 
+// 20. The definitions exemption is structural (Codex review 3). Only the root
+// mapping's own descriptor_dimensions value and its direct children are
+// exempt. A root key "" (which a joined display path dropped, so
+// "".descriptor_dimensions.example printed as descriptor_dimensions.example),
+// a root key containing dots, and a descriptor_dimensions nested under any
+// other key are declarations: unmarked, each fails in strict mode.
+const PATH_CASES = [
+  ['root key ""', v => { v[''] = { descriptor_dimensions: { example: { replay_class: 'decision_replay' } } } },
+    '[""].descriptor_dimensions.example.replay_class: "decision_replay" requires replay_class_assessment',
+    v => { v[''].descriptor_dimensions.example.replay_class_assessment = 'unassessed' }],
+  ['root keys "" twice', v => { v[''] = { '': { descriptor_dimensions: { example: { replay_class: 'decision_replay' } } } } },
+    '[""][""].descriptor_dimensions.example.replay_class: "decision_replay" requires replay_class_assessment',
+    v => { v[''][''].descriptor_dimensions.example.replay_class_assessment = 'unassessed' }],
+  ['root key "descriptor_dimensions.example"', v => { v['descriptor_dimensions.example'] = { replay_class: 'decision_replay' } },
+    '["descriptor_dimensions.example"].replay_class: "decision_replay" requires replay_class_assessment',
+    v => { v['descriptor_dimensions.example'].replay_class_assessment = 'unassessed' }],
+  ['root key "descriptor_dimensions.example" holding a block', v => { v['descriptor_dimensions.example'] = { inner: { replay_class: 'fingerprint_only' } } },
+    '["descriptor_dimensions.example"].inner.replay_class: "fingerprint_only" requires replay_class_assessment',
+    v => { v['descriptor_dimensions.example'].inner.replay_class_assessment = 'unassessed' }],
+  ['descriptor_dimensions nested under extra', v => { v.extra = { descriptor_dimensions: { example: { replay_class: 'decision_replay' } } } },
+    'extra.descriptor_dimensions.example.replay_class: "decision_replay" requires replay_class_assessment',
+    v => { v.extra.descriptor_dimensions.example.replay_class_assessment = 'unassessed' }],
+  ['descriptor_dimensions nested in a list', v => { v.extra = [{ descriptor_dimensions: { example: { replay_class: 'decision_replay' } } }] },
+    'extra.0.descriptor_dimensions.example.replay_class: "decision_replay" requires replay_class_assessment',
+    v => { v.extra[0].descriptor_dimensions.example.replay_class_assessment = 'unassessed' }],
+  ['descriptor_dimensions nested under the replay_class definition', v => { v.descriptor_dimensions.replay_class.descriptor_dimensions = { example: { replay_class: 'decision_replay' } } },
+    'descriptor_dimensions.replay_class.descriptor_dimensions.example.replay_class: "decision_replay" requires replay_class_assessment',
+    v => { v.descriptor_dimensions.replay_class.descriptor_dimensions.example.replay_class_assessment = 'unassessed' }],
+]
+for (const [label, add, at, mark] of PATH_CASES) {
+  const bad = runWithRoot(makeVocab(REV, add), VOCAB_PROBE_XW)
+  check(`20. ${label}, unmarked: exits non-zero`, bad.exit !== 0, `exit=${bad.exit}\n${fixtureLines(bad.out, 'vocabulary.yaml').join('\n')}`)
+  check(`20. ${label}, unmarked: error names vocabulary.yaml and the path`, errorAt(bad.out, at, 'vocabulary.yaml'), fixtureLines(bad.out, 'vocabulary.yaml').join('\n'))
+  const baseOnly = runWithRoot(makeVocab(REV, add), VOCAB_PROBE_XW, VALIDATOR_SRC, STRICT_VOCAB)
+  check(`20. ${label}, unmarked, trusted base has the revision: exits non-zero`, baseOnly.exit !== 0 && errorAt(baseOnly.out, at, 'vocabulary.yaml'), `exit=${baseOnly.exit}`)
+  const good = runWithRoot(makeVocab(REV, v => { add(v); mark(v) }), VOCAB_PROBE_XW)
+  check(`20. ${label}, marked: exits 0 with no replay diagnostic on vocabulary.yaml`,
+    good.exit === 0 && !fixtureLines(good.out, 'vocabulary.yaml').some(l => l.includes('replay_class')), `exit=${good.exit}\n${fixtureLines(good.out, 'vocabulary.yaml').join('\n')}`)
+}
+// The same keys in a crosswalk file, which has no exemption at all.
+{
+  const r = runWith(dumpDoc({ ...PROBE_BASE, '': { descriptor_dimensions: { example: { replay_class: 'decision_replay' } } } }))
+  check('20. crosswalk root key "", unmarked: error names the path', r.exit !== 0 && errorAt(r.out, '[""].descriptor_dimensions.example.replay_class: "decision_replay" requires replay_class_assessment'), fixtureLines(r.out).join('\n'))
+}
+
 // Mutation checks: copies of the validator with Rule A removed, and with the
 // strict switch forced off, must each let case 1 through in strict mode. If
 // either does not flip, case 1 is not shown to depend on that code.
@@ -727,6 +772,22 @@ function withMutant(src, fn) {
   withMutant(src.replace(baseLine, 'const baseReplayRevision = null\n'), mutant => {
     const r = runWithRoot(LENIENT_VOCAB, CASE1, mutant, STRICT_VOCAB)
     check('mutation: with the base switch removed, the future-PR case exits 0', r.exit === 0, `exit=${r.exit}\n${r.out.split('\n').filter(l => /^ERROR/.test(l)).join('\n')}`)
+  })
+}
+// Mutation: with the exemption decided on a joined display path again (the
+// pre-review-3 code), the root key "" case passes.
+{
+  const src = fs.readFileSync(VALIDATOR, 'utf8')
+  const exemptLines = "      const underDefinitions = isVocabulary && segments[0] === 'descriptor_dimensions'\n" +
+    "      const isDefinitions = underDefinitions && segments.length === 1\n" +
+    "      const isDimensionDef = underDefinitions && segments.length === 2\n"
+  check('mutation: structural exemption located in the validator source', src.split(exemptLines).length === 2)
+  const legacy = "      const joinLegacy = segs => segs.reduce((p, k) => (p === '' ? String(k) : `${p}.${k}`), '')\n" +
+    "      const isDefinitions = isVocabulary && joinLegacy(segments) === 'descriptor_dimensions'\n" +
+    "      const isDimensionDef = isVocabulary && segments.length > 0 && joinLegacy(segments.slice(0, -1)) === 'descriptor_dimensions'\n"
+  withMutant(src.replace(exemptLines, legacy), mutant => {
+    const r = runWithRoot(makeVocab(REV, PATH_CASES[0][1]), VOCAB_PROBE_XW, mutant)
+    check('mutation: with a joined-string exemption, the root key "" case exits 0', r.exit === 0, `exit=${r.exit}\n${fixtureLines(r.out, 'vocabulary.yaml').join('\n')}`)
   })
 }
 // Mutation: with the vocabulary walk limited to signal_types again, a moved
