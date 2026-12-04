@@ -54,6 +54,11 @@ const ROOT = path.resolve(__dirname, '..', '..')
 const VALIDATOR = path.join(ROOT, 'scripts', 'validate-crosswalks.js')
 const VALIDATOR_SRC = fs.readFileSync(VALIDATOR, 'utf8')
 const MATCH_TYPES_SRC = fs.readFileSync(path.join(ROOT, 'scripts', 'match-types.js'), 'utf8')
+// The node_modules directory js-yaml was loaded from (…/node_modules/js-yaml/…).
+const YAML_NODE_MODULES = (() => {
+  const parts = require.resolve('js-yaml').split(path.sep)
+  return parts.slice(0, parts.lastIndexOf('node_modules') + 1).join(path.sep)
+})()
 const FIXTURE_NAME = 'zz-replay-assessment-tmp.yaml'
 
 const REAL_VOCAB = yaml.load(fs.readFileSync(path.join(ROOT, 'vocabulary.yaml'), 'utf8'))
@@ -72,8 +77,9 @@ function check(name, cond, detail) {
 function exec(validator, args) {
   try {
     // NODE_PATH: the validator copy sits in a temporary base checkout with no
-    // node_modules of its own.
-    const env = { ...process.env, NODE_PATH: path.join(ROOT, 'node_modules') }
+    // node_modules of its own. It gets the node_modules this test resolved
+    // js-yaml from, ahead of any inherited NODE_PATH.
+    const env = { ...process.env, NODE_PATH: [YAML_NODE_MODULES, process.env.NODE_PATH].filter(Boolean).join(path.delimiter) }
     const out = execFileSync('node', [validator, ...args], { encoding: 'utf8', cwd: ROOT, env })
     return { exit: 0, out }
   } catch (e) {
