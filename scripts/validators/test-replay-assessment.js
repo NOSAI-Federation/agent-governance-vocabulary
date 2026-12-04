@@ -12,12 +12,22 @@
 //   D. Either key beside no replay_class, or beside full_replay / no_replay
 //      only, is an error.
 //
-// Written in the style of test-descriptor-shape-traversal.js: a temporary
-// crosswalk is written into crosswalk/, the real validator is executed, and
-// its exit code and this fixture's own diagnostic lines are the assertions.
-// Cases that need a different vocabulary.yaml run the real validator against a
-// temporary data root (the validator's positional argument). A mutation check
-// runs a copy of the validator with Rule A removed and shows case 1 flips.
+// Rule A is an error only when the loaded vocabulary.yaml has a string
+// descriptor_dimensions.replay_class.criteria_revision, and a warning when it
+// has none. This file must pass unchanged on a tree with no criteria_revision
+// (the validator-first PR) and on one that defines it (the data PR), so no case
+// depends on the repo's own vocabulary.yaml being in either state. Every case
+// runs the real validator against a temporary data root (the validator's
+// positional argument) holding one temporary crosswalk and a vocabulary derived
+// from the real vocabulary.yaml:
+//   strict:  criteria_revision is a string (the real one, if defined; else a
+//            test value), so Rule A is an error.
+//   lenient: criteria_revision removed, so Rule A is a warning.
+// In both, every decision_replay / fingerprint_only block under the
+// vocabulary's own signal_types carries replay_class_assessment: unassessed, so
+// the vocabulary itself is clean and only the fixture is under test.
+// Two mutation checks run copies of the validator: one with Rule A removed, one
+// with the strict switch forced off. Each must flip a strict-mode failure.
 'use strict'
 
 const fs = require('fs')
@@ -27,12 +37,13 @@ const yaml = require('js-yaml')
 const { execFileSync } = require('child_process')
 
 const ROOT = path.resolve(__dirname, '..', '..')
-const CROSSWALK_DIR = path.join(ROOT, 'crosswalk')
 const VALIDATOR = path.join(ROOT, 'scripts', 'validate-crosswalks.js')
 const FIXTURE_NAME = 'zz-replay-assessment-tmp.yaml'
 
-const vocab = yaml.load(fs.readFileSync(path.join(ROOT, 'vocabulary.yaml'), 'utf8'))
-const REV = vocab.descriptor_dimensions.replay_class.criteria_revision
+const REAL_VOCAB = yaml.load(fs.readFileSync(path.join(ROOT, 'vocabulary.yaml'), 'utf8'))
+const REAL_REV = REAL_VOCAB.descriptor_dimensions.replay_class.criteria_revision
+const REV = typeof REAL_REV === 'string' ? REAL_REV : 'zz-replay-criteria-test'
+const ASSESSED = new Set(['decision_replay', 'fingerprint_only'])
 
 let passed = 0
 let failed = 0
@@ -51,37 +62,53 @@ function exec(validator, args) {
   }
 }
 
-// Run a validator with one temporary crosswalk present. The filename must NOT
-// begin with an underscore (those are negative fixtures, which invert results).
-function runWith(yamlText, validator = VALIDATOR) {
-  const file = path.join(CROSSWALK_DIR, FIXTURE_NAME)
-  fs.writeFileSync(file, yamlText, 'utf8')
-  try {
-    return exec(validator, [])
-  } finally {
-    fs.unlinkSync(file)
+// A deep copy of the real vocabulary with criteria_revision set (rev a string)
+// or removed (rev null), and the marker added to the vocabulary's own assessed
+// signal_types blocks where missing. `edit` may change the copy further.
+function makeVocab(rev, edit) {
+  const v = JSON.parse(JSON.stringify(REAL_VOCAB))
+  // JSON round trip turns Date into an ISO string; review_by stays parseable.
+  if (rev === null) delete v.descriptor_dimensions.replay_class.criteria_revision
+  else v.descriptor_dimensions.replay_class.criteria_revision = rev
+  for (const entry of Object.values(v.signal_types || {})) {
+    const dims = entry && entry.descriptor_dimensions
+    if (!dims || typeof dims !== 'object') continue
+    const rc = Array.isArray(dims.replay_class) ? dims.replay_class : [dims.replay_class]
+    if (rc.some(x => ASSESSED.has(x)) && !('replay_class_assessment' in dims)) dims.replay_class_assessment = 'unassessed'
   }
+  if (edit) edit(v)
+  return yaml.dump(v, { lineWidth: -1, noRefs: true })
 }
+const STRICT_VOCAB = makeVocab(REV)
+const LENIENT_VOCAB = makeVocab(null)
 
-// Run the real validator against a temporary data root holding the given
-// vocabulary.yaml text and one crosswalk.
-function runWithRoot(vocabText, yamlText) {
+// Run a validator against a temporary data root holding the given
+// vocabulary.yaml text and one crosswalk. The filename must NOT begin with an
+// underscore (those are negative fixtures, which invert results).
+function runWithRoot(vocabText, yamlText, validator = VALIDATOR) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'replay-assessment-'))
   try {
     fs.writeFileSync(path.join(dir, 'vocabulary.yaml'), vocabText, 'utf8')
     fs.mkdirSync(path.join(dir, 'crosswalk'))
     fs.writeFileSync(path.join(dir, 'crosswalk', FIXTURE_NAME), yamlText, 'utf8')
-    return exec(VALIDATOR, [dir])
+    return exec(validator, [dir])
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 }
+// Strict mode by default: most rules are stated against a vocabulary that
+// defines criteria_revision.
+const runWith = (yamlText, validator = VALIDATOR) => runWithRoot(STRICT_VOCAB, yamlText, validator)
+const runLenient = yamlText => runWithRoot(LENIENT_VOCAB, yamlText)
 
 function fixtureLines(out, name = FIXTURE_NAME) {
   return out.split('\n').filter(l => l.includes(name))
 }
 function errorAt(out, needle, name = FIXTURE_NAME) {
   return fixtureLines(out, name).some(l => /^ERROR/.test(l) && l.includes(needle))
+}
+function warnAt(out, needle, name = FIXTURE_NAME) {
+  return fixtureLines(out, name).some(l => /^WARN/.test(l) && l.includes(needle))
 }
 function noFixtureLines(out, name = FIXTURE_NAME) {
   return fixtureLines(out, name).length === 0
@@ -106,8 +133,13 @@ signal_types:
 const flat = body => `${HEAD}descriptor_dimensions:\n${body}`
 
 console.log('\n#267 — replay_class assessment marker\n')
-check('vocabulary.yaml defines descriptor_dimensions.replay_class.criteria_revision',
-  typeof REV === 'string' && REV.length > 0, `got ${JSON.stringify(REV)}`)
+console.log(`  (repo vocabulary.yaml criteria_revision: ${JSON.stringify(REAL_REV)}; strict-mode tests use ${JSON.stringify(REV)})\n`)
+{
+  const s = runWith(flat('  refusal_authority: issuer\n'))
+  check('0. baseline: strict vocabulary in a temporary root exits 0', s.exit === 0, `exit=${s.exit}\n${s.out.split('\n').filter(l => /^ERROR/.test(l)).join('\n')}`)
+  const l = runLenient(flat('  refusal_authority: issuer\n'))
+  check('0. baseline: lenient vocabulary in a temporary root exits 0', l.exit === 0, `exit=${l.exit}\n${l.out.split('\n').filter(l => /^ERROR/.test(l)).join('\n')}`)
+}
 
 // 1. decision_replay without the key.
 const CASE1 = flat('  replay_class: decision_replay\n')
@@ -252,46 +284,30 @@ for (const s of SHAPES) {
   check('11. marker stranded beside per-signal blocks: not reported as mixed shape', !errorAt(r.out, 'mixed shape'))
 }
 
-// 12. A vocabulary.yaml signal_types entry with fingerprint_only and no marker.
-// The real vocabulary.yaml is copied to a temporary data root with the marker
-// under signal_types.cognitive_attestation removed.
-const VOCAB_TEXT = fs.readFileSync(path.join(ROOT, 'vocabulary.yaml'), 'utf8')
+// 12. A vocabulary.yaml signal_types entry with fingerprint_only and no marker:
+// an error in strict mode, a warning in lenient mode.
 const CLEAN_CROSSWALK = flat('  replay_class: decision_replay\n  replay_class_assessment: unassessed\n')
-function dropVocabMarker(text, sigKey) {
-  const lines = text.split('\n')
-  const start = lines.findIndex(l => l === `  ${sigKey}:`)
-  if (start < 0) return null
-  let i = start + 1
-  while (i < lines.length && !/^ {2}\S/.test(lines[i]) && !/^\S/.test(lines[i])) {
-    if (/^\s+replay_class_assessment: unassessed\s*$/.test(lines[i])) {
-      lines.splice(i, 1)
-      return lines.join('\n')
-    }
-    i++
-  }
-  return null
-}
-{
-  const baseline = runWithRoot(VOCAB_TEXT, CLEAN_CROSSWALK)
-  check('12. baseline: real vocabulary.yaml in a temporary root exits 0', baseline.exit === 0, `exit=${baseline.exit}\n${baseline.out.split('\n').filter(l => /^ERROR/.test(l)).join('\n')}`)
-  const mutated = dropVocabMarker(VOCAB_TEXT, 'cognitive_attestation')
-  check('12. vocabulary.yaml signal_types.cognitive_attestation carries a marker to remove', mutated !== null)
-  if (mutated !== null) {
-    const r = runWithRoot(mutated, CLEAN_CROSSWALK)
-    check('12. vocabulary fingerprint_only without the marker: exits non-zero', r.exit !== 0, `exit=${r.exit}`)
-    check('12. vocabulary fingerprint_only without the marker: error names vocabulary.yaml and the path',
-      errorAt(r.out, 'signal_types.cognitive_attestation.descriptor_dimensions.replay_class: "fingerprint_only" requires replay_class_assessment', 'vocabulary.yaml'))
-  }
+const VOCAB_SIG = Object.keys(REAL_VOCAB.signal_types || {}).find(k => {
+  const d = REAL_VOCAB.signal_types[k] && REAL_VOCAB.signal_types[k].descriptor_dimensions
+  return d && d.replay_class === 'fingerprint_only'
+})
+check('12. vocabulary.yaml has a signal_types entry with replay_class fingerprint_only', typeof VOCAB_SIG === 'string')
+if (typeof VOCAB_SIG === 'string') {
+  const drop = v => { delete v.signal_types[VOCAB_SIG].descriptor_dimensions.replay_class_assessment }
+  const at = `signal_types.${VOCAB_SIG}.descriptor_dimensions.replay_class: "fingerprint_only" requires replay_class_assessment`
+  const r = runWithRoot(makeVocab(REV, drop), CLEAN_CROSSWALK)
+  check(`12. strict: vocabulary ${VOCAB_SIG} without the marker exits non-zero`, r.exit !== 0, `exit=${r.exit}`)
+  check(`12. strict: error names vocabulary.yaml and the path`, errorAt(r.out, at, 'vocabulary.yaml'))
+  const l = runWithRoot(makeVocab(null, drop), CLEAN_CROSSWALK)
+  check(`12. lenient: vocabulary ${VOCAB_SIG} without the marker exits 0`, l.exit === 0, `exit=${l.exit}`)
+  check(`12. lenient: warning names vocabulary.yaml and the path`, warnAt(l.out, at, 'vocabulary.yaml'))
 }
 
 // Rule B reads criteria_revision from vocabulary.yaml rather than a constant:
-// with the revision renamed in a temporary root, the old string fails and the
-// new one passes.
+// with the revision renamed, the old string fails and the new one passes.
 {
-  const NEW_REV = 'zz-replay-criteria-test'
-  const revLine = `    criteria_revision: ${REV}`
-  const renamed = VOCAB_TEXT.split('\n').map(l => (l === revLine ? `    criteria_revision: ${NEW_REV}` : l)).join('\n')
-  check('Rule B source: criteria_revision line found in vocabulary.yaml', renamed !== VOCAB_TEXT)
+  const NEW_REV = 'zz-replay-criteria-renamed'
+  const renamed = makeVocab(NEW_REV)
   const withRef = v => flat(`  replay_class: decision_replay\n  replay_class_assessment: ${v}\n  replay_class_assessment_ref: "https://example.invalid/review/1"\n`)
   const oldRev = runWithRoot(renamed, withRef(REV))
   check('Rule B source: the old revision fails once the vocabulary renames it', oldRev.exit !== 0 && errorAt(oldRev.out, 'is not allowed'), `exit=${oldRev.exit}`)
@@ -299,21 +315,57 @@ function dropVocabMarker(text, sigKey) {
   check('Rule B source: the renamed revision passes', newRev.exit === 0, `exit=${newRev.exit}\n${fixtureLines(newRev.out).join('\n')}`)
 }
 
-// Mutation check: a copy of the validator with Rule A removed must let case 1
-// through. If it does not flip, case 1 is not shown to depend on Rule A.
+// 13. The strict switch. With no criteria_revision in vocabulary.yaml, a
+// missing marker is a warning and the run exits 0; with one, it is an error.
+// Every other rule is unchanged in lenient mode.
+{
+  const a = runLenient(CASE1)
+  check('13a. no criteria_revision, marker missing: exits 0', a.exit === 0, `exit=${a.exit}\n${fixtureLines(a.out).join('\n')}`)
+  check('13a. no criteria_revision, marker missing: WARN names the path',
+    warnAt(a.out, 'descriptor_dimensions.replay_class: "decision_replay" requires replay_class_assessment'), fixtureLines(a.out).join('\n'))
+  check('13a. no criteria_revision, marker missing: no ERROR on this fixture', !fixtureLines(a.out).some(l => /^ERROR/.test(l)))
+  const b = runWith(CASE1)
+  check('13b. criteria_revision present, marker missing: exits non-zero', b.exit !== 0, `exit=${b.exit}`)
+  check('13b. criteria_revision present, marker missing: ERROR names the path',
+    errorAt(b.out, 'descriptor_dimensions.replay_class: "decision_replay" requires replay_class_assessment'))
+  const nonString = runWithRoot(makeVocab(null, v => { v.descriptor_dimensions.replay_class.criteria_revision = 1 }), CASE1)
+  check('13. a non-string criteria_revision does not switch strict mode on', nonString.exit === 0 && warnAt(nonString.out, 'requires replay_class_assessment'), `exit=${nonString.exit}`)
+  for (const [label, body, ok] of [
+    ['lenient: unassessed passes', '  replay_class: decision_replay\n  replay_class_assessment: unassessed\n', true],
+    ['lenient: a revision string is not allowed', `  replay_class: decision_replay\n  replay_class_assessment: ${REV}\n  replay_class_assessment_ref: "https://example.invalid/review/1"\n`, false],
+    ['lenient: marker beside full_replay is still an error', '  replay_class: full_replay\n  replay_class_assessment: unassessed\n', false],
+    ['lenient: ref without the marker is still an error', '  replay_class: decision_replay\n  replay_class_assessment_ref: "https://example.invalid/r"\n', false],
+  ]) {
+    const r = runLenient(flat(body))
+    check(`13. ${label}`, ok ? (r.exit === 0 && noFixtureLines(r.out)) : (r.exit !== 0 && fixtureLines(r.out).some(l => /^ERROR/.test(l))),
+      `exit=${r.exit}\n${fixtureLines(r.out).join('\n')}`)
+  }
+}
+
+// Mutation checks: copies of the validator with Rule A removed, and with the
+// strict switch forced off, must each let case 1 through in strict mode. If
+// either does not flip, case 1 is not shown to depend on that code.
+function withMutant(src, fn) {
+  const mutant = path.join(ROOT, 'scripts', 'zz-validate-mutant-tmp.js')
+  fs.writeFileSync(mutant, src, 'utf8')
+  try { fn(mutant) } finally { fs.unlinkSync(mutant) }
+}
 {
   const src = fs.readFileSync(VALIDATOR, 'utf8')
-  const ruleA = /\n\s*\/\/ Rule A\n\s*err\(file, `\$\{dotPathPrefix\}\.replay_class: [^\n]*\n/
+  const ruleA = /\n\s*\/\/ Rule A\n\s*reportMissingReplayMarker\(file, `\$\{dotPathPrefix\}\.replay_class: [^\n]*\n/
   check('mutation: Rule A located in the validator source', ruleA.test(src))
-  const mutant = path.join(ROOT, 'scripts', 'zz-validate-mutant-tmp.js')
-  fs.writeFileSync(mutant, src.replace(ruleA, '\n'), 'utf8')
-  try {
+  withMutant(src.replace(ruleA, '\n'), mutant => {
     const r = runWith(CASE1, mutant)
     check('mutation: with Rule A removed, case 1 exits 0', r.exit === 0, `exit=${r.exit}\n${fixtureLines(r.out).join('\n')}`)
-    check('mutation: with Rule A removed, case 1 has no requires-marker error', !errorAt(r.out, 'requires replay_class_assessment'))
-  } finally {
-    fs.unlinkSync(mutant)
-  }
+    check('mutation: with Rule A removed, case 1 has no requires-marker diagnostic', !fixtureLines(r.out).some(l => l.includes('requires replay_class_assessment')))
+  })
+  const strictLine = "const replayStrict = typeof replayCriteriaRevision === 'string'\n"
+  check('mutation: strict switch located in the validator source', src.split(strictLine).length === 2)
+  withMutant(src.replace(strictLine, 'const replayStrict = false\n'), mutant => {
+    const r = runWith(CASE1, mutant)
+    check('mutation: with the strict switch off, case 1 exits 0', r.exit === 0, `exit=${r.exit}\n${fixtureLines(r.out).join('\n')}`)
+    check('mutation: with the strict switch off, case 1 is a warning', warnAt(r.out, 'requires replay_class_assessment'))
+  })
 }
 
 console.log(`\n${passed} passed, ${failed} failed\n`)

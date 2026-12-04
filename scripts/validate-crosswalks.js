@@ -494,7 +494,12 @@ function validateSignalTypes(doc, file) {
 // replay_class assessment marker (#267). The two keys annotate a replay_class
 // value in the same descriptor block; they are not dimensions.
 //   A. replay_class decision_replay or fingerprint_only (string, or a list
-//      containing one) requires replay_class_assessment.
+//      containing one) requires replay_class_assessment. This is an error once
+//      the loaded vocabulary.yaml has a string
+//      descriptor_dimensions.replay_class.criteria_revision, and a warning while
+//      it has none. The trusted CI job runs the base branch's validator against
+//      the PR's vocabulary.yaml, so a PR that adds criteria_revision is held to
+//      the error form by trusted code: every declaration must carry the marker.
 //   B. replay_class_assessment is "unassessed" or exactly the vocabulary's
 //      descriptor_dimensions.replay_class.criteria_revision.
 //   C. Any value other than "unassessed" requires replay_class_assessment_ref,
@@ -505,6 +510,8 @@ const REPLAY_ASSESSMENT_KEYS = new Set(['replay_class_assessment', 'replay_class
 const REPLAY_ASSESSED_CLASSES = new Set(['decision_replay', 'fingerprint_only'])
 const REPLAY_UNASSESSED = 'unassessed'
 const replayCriteriaRevision = (((vocab.descriptor_dimensions || {}).replay_class || {}).criteria_revision)
+const replayStrict = typeof replayCriteriaRevision === 'string'
+const reportMissingReplayMarker = (file, msg) => (replayStrict ? err : warn)(file, msg)
 
 function checkReplayAssessment(block, file, dotPathPrefix) {
   if (!block || typeof block !== 'object' || Array.isArray(block)) return
@@ -523,13 +530,13 @@ function checkReplayAssessment(block, file, dotPathPrefix) {
   }
   if (!hasAssessment) {
     // Rule A
-    err(file, `${dotPathPrefix}.replay_class: ${JSON.stringify(rc)} requires replay_class_assessment ("${REPLAY_UNASSESSED}"${replayCriteriaRevision ? ` or "${replayCriteriaRevision}"` : ''})`)
+    reportMissingReplayMarker(file, `${dotPathPrefix}.replay_class: ${JSON.stringify(rc)} requires replay_class_assessment ("${REPLAY_UNASSESSED}"${replayStrict ? ` or "${replayCriteriaRevision}"` : ''})${replayStrict ? '' : '; a warning until vocabulary.yaml defines descriptor_dimensions.replay_class.criteria_revision, an error after'}`)
     if (hasRef) err(file, `${dotPathPrefix}.replay_class_assessment_ref: present without replay_class_assessment`)
     return
   }
   const a = block.replay_class_assessment
   // Rule B
-  const allowedValues = [REPLAY_UNASSESSED].concat(typeof replayCriteriaRevision === 'string' ? [replayCriteriaRevision] : [])
+  const allowedValues = [REPLAY_UNASSESSED].concat(replayStrict ? [replayCriteriaRevision] : [])
   if (typeof a !== 'string' || !allowedValues.includes(a)) {
     err(file, `${dotPathPrefix}.replay_class_assessment: ${JSON.stringify(a)} is not allowed (allowed: ${allowedValues.join(', ')}; the revision is descriptor_dimensions.replay_class.criteria_revision in vocabulary.yaml)`)
   }
