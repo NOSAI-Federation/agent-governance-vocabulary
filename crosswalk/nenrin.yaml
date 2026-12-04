@@ -361,6 +361,7 @@ descriptor_dimensions:
   refusal_authority: consumer_policy
   invariant_survival: post_action
   replay_class: fingerprint_only
+  replay_class_assessment: unassessed
   measurement_point: session_boundary
   notes: |
     enforcement_class: advisory. NENRIN never blocks, allows or denies; the
