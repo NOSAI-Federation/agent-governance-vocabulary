@@ -12,9 +12,11 @@
 //   D. Either key beside no replay_class, or beside full_replay / no_replay
 //      only, is an error.
 //
-// Rule A is an error only when the loaded vocabulary.yaml has a string
+// Rule A is an error when the loaded vocabulary.yaml has an own key
 // descriptor_dimensions.replay_class.criteria_revision, and a warning when it
-// has none. This file must pass unchanged on a tree with no criteria_revision
+// has none. A present criteria_revision that is not a non-empty string matching
+// /^[a-z0-9][a-z0-9.-]*$/ is an error on vocabulary.yaml and keeps Rule A
+// strict (16). This file must pass unchanged on a tree with no criteria_revision
 // (the validator-first PR) and on one that defines it (the data PR), so no case
 // depends on the repo's own vocabulary.yaml being in either state. Every case
 // runs the real validator against a temporary data root (the validator's
@@ -332,7 +334,7 @@ if (typeof VOCAB_SIG === 'string') {
   check('13b. criteria_revision present, marker missing: ERROR names the path',
     errorAt(b.out, 'descriptor_dimensions.replay_class: "decision_replay" requires replay_class_assessment'))
   const nonString = runWithRoot(makeVocab(null, v => { v.descriptor_dimensions.replay_class.criteria_revision = 1 }), CASE1)
-  check('13. a non-string criteria_revision does not switch strict mode on', nonString.exit === 0 && warnAt(nonString.out, 'requires replay_class_assessment'), `exit=${nonString.exit}`)
+  check('13. a non-string criteria_revision does not fall back to warning mode', nonString.exit !== 0 && errorAt(nonString.out, 'requires replay_class_assessment') && !warnAt(nonString.out, 'requires replay_class_assessment'), `exit=${nonString.exit}`)
   for (const [label, body, ok] of [
     ['lenient: unassessed passes', '  replay_class: decision_replay\n  replay_class_assessment: unassessed\n', true],
     ['lenient: a revision string is not allowed', `  replay_class: decision_replay\n  replay_class_assessment: ${REV}\n  replay_class_assessment_ref: "https://example.invalid/review/1"\n`, false],
@@ -404,12 +406,13 @@ for (const [label, make, at] of VOCAB_PROBES) {
   check('14. probe vocab-list-value: shape error names vocabulary.yaml and the path',
     errorAt(r.out, 'signal_types.completion_ratio.descriptor_dimensions.replay_class: must be a string or a flat list of strings', 'vocabulary.yaml'))
 }
-// The review's non-string-revision probe: a numeric criteria_revision keeps
-// lenient mode by design (see 13), so a missing marker stays a warning.
+// The review's non-string-revision probe: a numeric criteria_revision is an
+// error on vocabulary.yaml and Rule A stays strict (see 16).
 {
   const r = runWithRoot(makeVocab(null, v => { v.descriptor_dimensions.replay_class.criteria_revision = 1 }),
     dumpDoc({ ...PROBE_BASE, descriptor_dimensions: { replay_class: 'decision_replay' } }))
-  check('14. probe non-string-revision: lenient by design, exits 0 with a warning', r.exit === 0 && warnAt(r.out, 'requires replay_class_assessment'), `exit=${r.exit}`)
+  check('14. probe non-string-revision: exits non-zero, revision error and Rule A error',
+    r.exit !== 0 && errorAt(r.out, 'descriptor_dimensions.replay_class.criteria_revision: must be', 'vocabulary.yaml') && errorAt(r.out, 'requires replay_class_assessment'), `exit=${r.exit}`)
 }
 // Rule D at depth: a marker with no replay_class beside it, anywhere.
 {
@@ -454,6 +457,45 @@ for (const [label, value, shown] of [
   check('15. a flat list of strings passes the shape rule', ok.exit === 0 && !fixtureLines(ok.out).some(l => l.includes('flat list of strings')), `exit=${ok.exit}\n${fixtureLines(ok.out).join('\n')}`)
 }
 
+// 16. criteria_revision format. Absent: warning mode. Well formed: strict.
+// Present but malformed (not a non-empty string matching
+// /^[a-z0-9][a-z0-9.-]*$/): an ERROR at
+// vocabulary.yaml: descriptor_dimensions.replay_class.criteria_revision, and
+// Rule A strict for the rest of the run, never a fallback to warnings.
+{
+  const REV_AT = 'descriptor_dimensions.replay_class.criteria_revision: must be a non-empty string matching'
+  const MARKED = flat('  replay_class: decision_replay\n  replay_class_assessment: unassessed\n')
+  const setRev = rev => makeVocab(null, v => { v.descriptor_dimensions.replay_class.criteria_revision = rev })
+  {
+    const r = runWithRoot(LENIENT_VOCAB, CASE1)
+    check('16. absent: exits 0', r.exit === 0, `exit=${r.exit}`)
+    check('16. absent: Rule A is a warning', warnAt(r.out, 'requires replay_class_assessment') && !errorAt(r.out, 'requires replay_class_assessment'))
+    check('16. absent: no criteria_revision error', !errorAt(r.out, REV_AT, 'vocabulary.yaml'))
+  }
+  {
+    const r = runWithRoot(setRev('replay-criteria-1'), CASE1)
+    check('16. "replay-criteria-1": exits non-zero on an unmarked fixture', r.exit !== 0, `exit=${r.exit}`)
+    check('16. "replay-criteria-1": Rule A is an error', errorAt(r.out, 'requires replay_class_assessment') && !warnAt(r.out, 'requires replay_class_assessment'))
+    check('16. "replay-criteria-1": no criteria_revision error', !errorAt(r.out, REV_AT, 'vocabulary.yaml'))
+    const ok = runWithRoot(setRev('replay-criteria-1'), flat('  replay_class: decision_replay\n  replay_class_assessment: replay-criteria-1\n  replay_class_assessment_ref: "https://example.invalid/review/1"\n'))
+    check('16. "replay-criteria-1": the revision is an allowed marker', ok.exit === 0 && noFixtureLines(ok.out), `exit=${ok.exit}\n${fixtureLines(ok.out).join('\n')}`)
+  }
+  for (const [label, rev] of [['1', 1], ['""', ''], ['"Replay Criteria"', 'Replay Criteria']]) {
+    const r = runWithRoot(setRev(rev), CASE1)
+    check(`16. ${label}: exits non-zero`, r.exit !== 0, `exit=${r.exit}`)
+    check(`16. ${label}: ERROR at vocabulary.yaml: descriptor_dimensions.replay_class.criteria_revision`,
+      r.out.split('\n').some(l => l.startsWith(`ERROR  vocabulary.yaml: ${REV_AT}`) && l.includes(`got ${JSON.stringify(rev)}`)), r.out.split('\n').filter(l => /^ERROR/.test(l)).join('\n'))
+    check(`16. ${label}: Rule A is strict (error, not warning)`,
+      errorAt(r.out, 'descriptor_dimensions.replay_class: "decision_replay" requires replay_class_assessment') && !warnAt(r.out, 'requires replay_class_assessment'), fixtureLines(r.out).join('\n'))
+    const m = runWithRoot(setRev(rev), MARKED)
+    check(`16. ${label}: a marked fixture still fails on the revision alone`, m.exit !== 0 && noFixtureLines(m.out), `exit=${m.exit}\n${fixtureLines(m.out).join('\n')}`)
+    if (typeof rev === 'string' && rev !== '') {
+      const asMarker = runWithRoot(setRev(rev), flat(`  replay_class: decision_replay\n  replay_class_assessment: "${rev}"\n  replay_class_assessment_ref: "https://example.invalid/review/1"\n`))
+      check(`16. ${label}: the malformed revision is not an allowed marker`, errorAt(asMarker.out, 'is not allowed'), fixtureLines(asMarker.out).join('\n'))
+    }
+  }
+}
+
 // Mutation checks: copies of the validator with Rule A removed, and with the
 // strict switch forced off, must each let case 1 through in strict mode. If
 // either does not flip, case 1 is not shown to depend on that code.
@@ -471,7 +513,7 @@ function withMutant(src, fn) {
     check('mutation: with Rule A removed, case 1 exits 0', r.exit === 0, `exit=${r.exit}\n${fixtureLines(r.out).join('\n')}`)
     check('mutation: with Rule A removed, case 1 has no requires-marker diagnostic', !fixtureLines(r.out).some(l => l.includes('requires replay_class_assessment')))
   })
-  const strictLine = "const replayStrict = typeof replayCriteriaRevision === 'string'\n"
+  const strictLine = "const replayStrict = replayRevisionPresent\n"
   check('mutation: strict switch located in the validator source', src.split(strictLine).length === 2)
   withMutant(src.replace(strictLine, 'const replayStrict = false\n'), mutant => {
     const r = runWith(CASE1, mutant)

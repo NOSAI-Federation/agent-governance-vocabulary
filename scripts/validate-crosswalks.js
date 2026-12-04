@@ -495,11 +495,14 @@ function validateSignalTypes(doc, file) {
 // value in the same descriptor block; they are not dimensions.
 //   A. replay_class decision_replay or fingerprint_only (string, or a list
 //      containing one) requires replay_class_assessment. This is an error once
-//      the loaded vocabulary.yaml has a string
+//      the loaded vocabulary.yaml has an own key
 //      descriptor_dimensions.replay_class.criteria_revision, and a warning while
 //      it has none. The trusted CI job runs the base branch's validator against
 //      the PR's vocabulary.yaml, so a PR that adds criteria_revision is held to
 //      the error form by trusted code: every declaration must carry the marker.
+//      A criteria_revision that is present but not a non-empty string matching
+//      REPLAY_REVISION_PATTERN is itself an error on vocabulary.yaml, and Rule A
+//      stays strict: a malformed revision must not fall back to warnings.
 //   B. replay_class_assessment is "unassessed" or exactly the vocabulary's
 //      descriptor_dimensions.replay_class.criteria_revision.
 //   C. Any value other than "unassessed" requires replay_class_assessment_ref,
@@ -509,8 +512,18 @@ function validateSignalTypes(doc, file) {
 const REPLAY_ASSESSMENT_KEYS = new Set(['replay_class_assessment', 'replay_class_assessment_ref'])
 const REPLAY_ASSESSED_CLASSES = new Set(['decision_replay', 'fingerprint_only'])
 const REPLAY_UNASSESSED = 'unassessed'
-const replayCriteriaRevision = (((vocab.descriptor_dimensions || {}).replay_class || {}).criteria_revision)
-const replayStrict = typeof replayCriteriaRevision === 'string'
+const REPLAY_REVISION_PATTERN = /^[a-z0-9][a-z0-9.-]*$/
+const replayClassDef = (vocab.descriptor_dimensions || {}).replay_class
+const replayRevisionPresent = !!replayClassDef && typeof replayClassDef === 'object' && own(replayClassDef, 'criteria_revision')
+const replayRevisionRaw = replayRevisionPresent ? replayClassDef.criteria_revision : undefined
+const replayRevisionValid = typeof replayRevisionRaw === 'string' && REPLAY_REVISION_PATTERN.test(replayRevisionRaw)
+// The revision Rule B accepts; null when absent or malformed, so a malformed
+// value is never an allowed marker.
+const replayCriteriaRevision = replayRevisionValid ? replayRevisionRaw : null
+if (replayRevisionPresent && !replayRevisionValid) {
+  err(VOCAB_PATH, `descriptor_dimensions.replay_class.criteria_revision: must be a non-empty string matching ${REPLAY_REVISION_PATTERN}, got ${JSON.stringify(replayRevisionRaw)}; Rule A is strict for this run`)
+}
+const replayStrict = replayRevisionPresent
 const reportMissingReplayMarker = (file, msg) => (replayStrict ? err : warn)(file, msg)
 
 function checkReplayAssessment(block, file, dotPathPrefix) {
@@ -530,13 +543,13 @@ function checkReplayAssessment(block, file, dotPathPrefix) {
   }
   if (!hasAssessment) {
     // Rule A
-    reportMissingReplayMarker(file, `${dotPathPrefix}.replay_class: ${JSON.stringify(rc)} requires replay_class_assessment ("${REPLAY_UNASSESSED}"${replayStrict ? ` or "${replayCriteriaRevision}"` : ''})${replayStrict ? '' : '; a warning until vocabulary.yaml defines descriptor_dimensions.replay_class.criteria_revision, an error after'}`)
+    reportMissingReplayMarker(file, `${dotPathPrefix}.replay_class: ${JSON.stringify(rc)} requires replay_class_assessment ("${REPLAY_UNASSESSED}"${replayCriteriaRevision ? ` or "${replayCriteriaRevision}"` : ''})${replayStrict ? '' : '; a warning until vocabulary.yaml defines descriptor_dimensions.replay_class.criteria_revision, an error after'}`)
     if (hasRef) err(file, `${dotPathPrefix}.replay_class_assessment_ref: present without replay_class_assessment`)
     return
   }
   const a = block.replay_class_assessment
   // Rule B
-  const allowedValues = [REPLAY_UNASSESSED].concat(replayStrict ? [replayCriteriaRevision] : [])
+  const allowedValues = [REPLAY_UNASSESSED].concat(replayCriteriaRevision ? [replayCriteriaRevision] : [])
   if (typeof a !== 'string' || !allowedValues.includes(a)) {
     err(file, `${dotPathPrefix}.replay_class_assessment: ${JSON.stringify(a)} is not allowed (allowed: ${allowedValues.join(', ')}; the revision is descriptor_dimensions.replay_class.criteria_revision in vocabulary.yaml)`)
   }
