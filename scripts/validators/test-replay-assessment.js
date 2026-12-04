@@ -26,8 +26,11 @@
 // In both, every decision_replay / fingerprint_only block under the
 // vocabulary's own signal_types carries replay_class_assessment: unassessed, so
 // the vocabulary itself is clean and only the fixture is under test.
-// Two mutation checks run copies of the validator: one with Rule A removed, one
-// with the strict switch forced off. Each must flip a strict-mode failure.
+// Traversal is a full walk (14): every replay_class key at any depth in a
+// crosswalk, and in vocabulary.yaml's signal_types subtree. A replay_class value
+// must be a string or a flat list of strings, an error in both modes (15).
+// Three mutation checks run copies of the validator: Rule A removed, the strict
+// switch forced off, and the shape rule removed. Each must flip a failure.
 'use strict'
 
 const fs = require('fs')
@@ -342,6 +345,115 @@ if (typeof VOCAB_SIG === 'string') {
   }
 }
 
+// 14. Full-walk traversal (Codex review of 5e2ca9c). Every probe from the
+// review, in strict mode: each unmarked declaration must now fail, at its own
+// path. Where the encoding is otherwise accepted, the same input with the marker
+// beside replay_class must pass clean, so the walk does not overreach.
+const PROBE_ROW = { canonical: 'governance_attestation', internal: 'test', match: 'exact' }
+const PROBE_BASE = { system: 'probe', mappings: [PROBE_ROW] }
+const dumpDoc = d => yaml.dump(d, { lineWidth: -1, noRefs: true })
+const M = { replay_class_assessment: 'unassessed' }
+const CROSSWALK_PROBES = [
+  ['flat-list', m => ({ ...PROBE_BASE, descriptor_dimensions: { replay_class: ['full_replay', 'decision_replay'], ...m } }),
+    'descriptor_dimensions.replay_class: ["full_replay","decision_replay"] requires replay_class_assessment'],
+  ['mapping-row', m => ({ system: 'probe', mappings: [{ ...PROBE_ROW, descriptor_dimensions: { replay_class: 'fingerprint_only', ...m } }] }),
+    'mappings.0.descriptor_dimensions.replay_class: "fingerprint_only" requires replay_class_assessment'],
+  ['nested-one', m => ({ ...PROBE_BASE, descriptor_dimensions: { governance_attestation: { replay_class: 'decision_replay', ...m } } }),
+    'descriptor_dimensions.governance_attestation.replay_class: "decision_replay" requires replay_class_assessment'],
+  ['nested-two', m => ({ ...PROBE_BASE, descriptor_dimensions: { governance_attestation: { variant: { replay_class: 'decision_replay', ...m } } } }),
+    'descriptor_dimensions.governance_attestation.variant.replay_class: "decision_replay" requires replay_class_assessment'],
+  ['descriptor-list', m => ({ ...PROBE_BASE, descriptor_dimensions: [{ replay_class: 'decision_replay', ...m }] }),
+    'descriptor_dimensions.0.replay_class: "decision_replay" requires replay_class_assessment'],
+  ['a2a-signal', m => ({ issuer: 'probe', signals: { governance_attestation: { a2a_canonical_value: 'governance_attestation', a2a_field: 'test', descriptor_dimensions: { replay_class: 'decision_replay', ...m } } } }),
+    'signals.governance_attestation.descriptor_dimensions.replay_class: "decision_replay" requires replay_class_assessment'],
+]
+for (const [label, make, at] of CROSSWALK_PROBES) {
+  const bad = runWith(dumpDoc(make({})))
+  check(`14. probe ${label}: unmarked exits non-zero`, bad.exit !== 0, `exit=${bad.exit}`)
+  check(`14. probe ${label}: error at ${at.split(':')[0]}`, errorAt(bad.out, at), fixtureLines(bad.out).join('\n'))
+  const good = runWith(dumpDoc(make(M)))
+  check(`14. probe ${label}: with the marker exits 0`, good.exit === 0, `exit=${good.exit}\n${fixtureLines(good.out).join('\n')}`)
+  check(`14. probe ${label}: with the marker no diagnostic on this fixture`, noFixtureLines(good.out), fixtureLines(good.out).join('\n'))
+}
+{
+  const r = runWith(dumpDoc({ ...PROBE_BASE, descriptor_dimensions: { replay_class: [['decision_replay']] } }))
+  check('14. probe nested-list-value: exits non-zero', r.exit !== 0, `exit=${r.exit}`)
+  check('14. probe nested-list-value: shape error at descriptor_dimensions.replay_class',
+    errorAt(r.out, 'descriptor_dimensions.replay_class: must be a string or a flat list of strings, got [["decision_replay"]]'), fixtureLines(r.out).join('\n'))
+}
+// The same probes inside vocabulary.yaml signal_types entries.
+const VOCAB_PROBE_XW = dumpDoc(PROBE_BASE)
+const VOCAB_PROBES = [
+  ['vocab-descriptor-list', m => [{ replay_class: 'fingerprint_only', ...m }],
+    'signal_types.completion_ratio.descriptor_dimensions.0.replay_class: "fingerprint_only" requires replay_class_assessment'],
+  ['vocab-nested-two', m => ({ variant: { inner: { replay_class: 'fingerprint_only', ...m } } }),
+    'signal_types.completion_ratio.descriptor_dimensions.variant.inner.replay_class: "fingerprint_only" requires replay_class_assessment'],
+]
+for (const [label, make, at] of VOCAB_PROBES) {
+  const bad = runWithRoot(makeVocab(REV, v => { v.signal_types.completion_ratio.descriptor_dimensions = make({}) }), VOCAB_PROBE_XW)
+  check(`14. probe ${label}: unmarked exits non-zero`, bad.exit !== 0, `exit=${bad.exit}`)
+  check(`14. probe ${label}: error names vocabulary.yaml and the path`, errorAt(bad.out, at, 'vocabulary.yaml'), fixtureLines(bad.out, 'vocabulary.yaml').join('\n'))
+  const good = runWithRoot(makeVocab(REV, v => { v.signal_types.completion_ratio.descriptor_dimensions = make(M) }), VOCAB_PROBE_XW)
+  check(`14. probe ${label}: with the marker exits 0`, good.exit === 0, `exit=${good.exit}\n${good.out.split('\n').filter(l => /^ERROR/.test(l)).join('\n')}`)
+  check(`14. probe ${label}: with the marker no replay diagnostic on vocabulary.yaml`,
+    !fixtureLines(good.out, 'vocabulary.yaml').some(l => l.includes('replay_class')), fixtureLines(good.out, 'vocabulary.yaml').join('\n'))
+}
+{
+  const r = runWithRoot(makeVocab(REV, v => { v.signal_types.completion_ratio.descriptor_dimensions = { replay_class: [['fingerprint_only']] } }), VOCAB_PROBE_XW)
+  check('14. probe vocab-list-value: exits non-zero', r.exit !== 0, `exit=${r.exit}`)
+  check('14. probe vocab-list-value: shape error names vocabulary.yaml and the path',
+    errorAt(r.out, 'signal_types.completion_ratio.descriptor_dimensions.replay_class: must be a string or a flat list of strings', 'vocabulary.yaml'))
+}
+// The review's non-string-revision probe: a numeric criteria_revision keeps
+// lenient mode by design (see 13), so a missing marker stays a warning.
+{
+  const r = runWithRoot(makeVocab(null, v => { v.descriptor_dimensions.replay_class.criteria_revision = 1 }),
+    dumpDoc({ ...PROBE_BASE, descriptor_dimensions: { replay_class: 'decision_replay' } }))
+  check('14. probe non-string-revision: lenient by design, exits 0 with a warning', r.exit === 0 && warnAt(r.out, 'requires replay_class_assessment'), `exit=${r.exit}`)
+}
+// Rule D at depth: a marker with no replay_class beside it, anywhere.
+{
+  const r = runWith(dumpDoc({ issuer: 'probe', signals: { governance_attestation: { a2a_canonical_value: 'governance_attestation', a2a_field: 'test', extra: { replay_class_assessment: 'unassessed' } } } }))
+  check('14. marker deep in A2A signals without replay_class: exits non-zero', r.exit !== 0, `exit=${r.exit}`)
+  check('14. marker deep in A2A signals without replay_class: error says it annotates nothing',
+    errorAt(r.out, 'signals.governance_attestation.extra.replay_class_assessment: no replay_class in this block'))
+  const v = runWithRoot(makeVocab(REV, v => { v.signal_types.completion_ratio.extra = [{ replay_class_assessment_ref: 'https://example.invalid/r' }] }), VOCAB_PROBE_XW)
+  check('14. marker ref in a vocabulary signal_types list without replay_class: exits non-zero', v.exit !== 0, `exit=${v.exit}`)
+  check('14. marker ref in a vocabulary signal_types list: error names vocabulary.yaml and the path',
+    errorAt(v.out, 'signal_types.completion_ratio.extra.0.replay_class_assessment_ref: no replay_class in this block', 'vocabulary.yaml'))
+}
+// The definition of replay_class in vocabulary.yaml's descriptor_dimensions is
+// not walked: it carries no marker and the baselines (0.) pass.
+
+// 15. Shape rule: replay_class is a string or a flat list of strings. An error
+// in both modes, naming file and path.
+for (const [label, value, shown] of [
+  ['nested list', '[[decision_replay]]', '[["decision_replay"]]'],
+  ['list with a nested list', '[full_replay, [fingerprint_only]]', '["full_replay",["fingerprint_only"]]'],
+  ['object', '{ value: decision_replay }', '{"value":"decision_replay"}'],
+  ['number', '3', '3'],
+  ['null', 'null', 'null'],
+  ['list with a number', '[decision_replay, 3]', '["decision_replay",3]'],
+  ['list with null', '[decision_replay, null]', '["decision_replay",null]'],
+]) {
+  const body = `  replay_class: ${value}\n`
+  const want = `descriptor_dimensions.replay_class: must be a string or a flat list of strings, got ${shown}`
+  for (const [mode, run] of [['strict', runWith], ['lenient', runLenient]]) {
+    const r = run(flat(body))
+    check(`15. ${mode}: replay_class ${label}: exits non-zero`, r.exit !== 0, `exit=${r.exit}`)
+    check(`15. ${mode}: replay_class ${label}: shape error names the path`, errorAt(r.out, want), fixtureLines(r.out).join('\n'))
+  }
+}
+{
+  // The shape rule reaches every depth the walk does.
+  const r = runLenient(dumpDoc({ issuer: 'probe', signals: { governance_attestation: { a2a_canonical_value: 'governance_attestation', a2a_field: 'test', descriptor_dimensions: [{ replay_class: [['decision_replay']] }] } } }))
+  check('15. lenient: shape rule inside an A2A signal list: exits non-zero', r.exit !== 0, `exit=${r.exit}`)
+  check('15. lenient: shape rule inside an A2A signal list: error names the path',
+    errorAt(r.out, 'signals.governance_attestation.descriptor_dimensions.0.replay_class: must be a string or a flat list of strings'))
+  const ok = runLenient(flat('  replay_class: [full_replay, no_replay]\n'))
+  check('15. a flat list of strings passes the shape rule', ok.exit === 0 && !fixtureLines(ok.out).some(l => l.includes('flat list of strings')), `exit=${ok.exit}\n${fixtureLines(ok.out).join('\n')}`)
+}
+
 // Mutation checks: copies of the validator with Rule A removed, and with the
 // strict switch forced off, must each let case 1 through in strict mode. If
 // either does not flip, case 1 is not shown to depend on that code.
@@ -365,6 +477,18 @@ function withMutant(src, fn) {
     const r = runWith(CASE1, mutant)
     check('mutation: with the strict switch off, case 1 exits 0', r.exit === 0, `exit=${r.exit}\n${fixtureLines(r.out).join('\n')}`)
     check('mutation: with the strict switch off, case 1 is a warning', warnAt(r.out, 'requires replay_class_assessment'))
+  })
+}
+
+// Mutation: with the shape rule removed, the review's nested-list-value probe
+// (an alternative-format file, which no enum check reads) passes again.
+{
+  const src = fs.readFileSync(VALIDATOR, 'utf8')
+  const shapeLine = "if (hasRc && !replayClassShapeOk(node.replay_class)) {"
+  check('mutation: shape rule located in the validator source', src.split(shapeLine).length === 2)
+  withMutant(src.replace(shapeLine, 'if (false) {'), mutant => {
+    const r = runWith(dumpDoc({ ...PROBE_BASE, descriptor_dimensions: { replay_class: [['decision_replay']] } }), mutant)
+    check('mutation: with the shape rule removed, nested-list-value exits 0', r.exit === 0, `exit=${r.exit}\n${fixtureLines(r.out).join('\n')}`)
   })
 }
 

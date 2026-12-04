@@ -551,36 +551,46 @@ function checkReplayAssessment(block, file, dotPathPrefix) {
   }
 }
 
-// Apply checkReplayAssessment to every descriptor block shape, on every
-// crosswalk format (standard, alternative, pairwise, incubation, reverse):
-// top-level flat, top-level per-signal, signal_types.<key>.descriptor_dimensions
-// and mappings[].descriptor_dimensions. Alternative formats are not otherwise
-// descriptor-checked; only these rules run there.
+// Apply checkReplayAssessment by walking the whole document: every object and
+// array at any depth, on every crosswalk format (standard, alternative,
+// pairwise, incubation, reverse, A2A signals). Every object with an own
+// replay_class key is checked; every object with a marker key and no
+// replay_class gets Rule D. A location-based visitor missed declarations in
+// shapes it did not list (descriptor blocks inside arrays, per-signal blocks
+// two levels deep, A2A signals.<key>.descriptor_dimensions), so no location is
+// trusted to be the only one.
+// Shape rule, an error in both modes: a replay_class value is a string or a
+// flat list of strings. A nested list, object, number or null would otherwise
+// carry a class past Rule A.
+// For vocabulary.yaml only the signal_types subtree is walked; its
+// descriptor_dimensions holds the definition of replay_class, not a
+// declaration.
+function replayClassShapeOk(rc) {
+  if (typeof rc === 'string') return true
+  return Array.isArray(rc) && rc.every(v => typeof v === 'string')
+}
+
 function validateReplayAssessments(doc, file) {
-  if (!doc || typeof doc !== 'object') return
-  const visit = (dims, prefix) => {
-    if (!dims || typeof dims !== 'object' || Array.isArray(dims)) return
-    const shape = classifyDescriptorShape(dims)
-    if (shape === 'nested' || shape === 'mixed') {
-      for (const [sigKey, sub] of Object.entries(dims)) {
-        if (sub && typeof sub === 'object' && !Array.isArray(sub)) checkReplayAssessment(sub, file, `${prefix}.${sigKey}`)
+  const ancestors = new Set()
+  const join = (prefix, key) => (prefix === '' ? String(key) : `${prefix}.${key}`)
+  const walk = (node, prefix) => {
+    if (!node || typeof node !== 'object' || ancestors.has(node)) return
+    ancestors.add(node)
+    if (Array.isArray(node)) {
+      node.forEach((item, i) => walk(item, join(prefix, i)))
+    } else {
+      const hasRc = own(node, 'replay_class')
+      if (hasRc && !replayClassShapeOk(node.replay_class)) {
+        err(file, `${join(prefix, 'replay_class')}: must be a string or a flat list of strings, got ${JSON.stringify(node.replay_class)}`)
       }
+      if (hasRc || own(node, 'replay_class_assessment') || own(node, 'replay_class_assessment_ref')) {
+        checkReplayAssessment(node, file, prefix)
+      }
+      for (const [k, v] of Object.entries(node)) walk(v, join(prefix, k))
     }
-    // The block itself: a flat block, or marker keys stranded beside
-    // per-signal sub-blocks (Rule D catches those).
-    checkReplayAssessment(dims, file, prefix)
+    ancestors.delete(node)
   }
-  visit(doc.descriptor_dimensions, 'descriptor_dimensions')
-  if (doc.signal_types && typeof doc.signal_types === 'object') {
-    for (const [sigKey, entry] of Object.entries(doc.signal_types)) {
-      if (entry && typeof entry === 'object') visit(entry.descriptor_dimensions, `signal_types.${sigKey}.descriptor_dimensions`)
-    }
-  }
-  if (Array.isArray(doc.mappings)) {
-    doc.mappings.forEach((row, i) => {
-      if (row && typeof row === 'object') visit(row.descriptor_dimensions, `mappings.${i}.descriptor_dimensions`)
-    })
-  }
+  walk(doc, '')
 }
 
 // Prose annotations that may sit beside descriptor values: `note`, `notes`,
@@ -1004,9 +1014,9 @@ checkNegativeFixtures()
 // the per-crosswalk signal/system checks.
 validateSignalStatus(vocab)
 
-// vocabulary.yaml's own signal_types.<key>.descriptor_dimensions carry
-// replay_class values too. Nothing else reads those blocks; only the replay
-// assessment rules (#267) are applied to them here.
+// vocabulary.yaml's own signal_types entries carry replay_class values too.
+// The whole signal_types subtree is walked with the replay assessment rules
+// (#267); descriptor_dimensions, which defines replay_class, is not.
 validateReplayAssessments({ signal_types: vocab.signal_types }, VOCAB_PATH)
 
 // Fixture packs: fixtures/**/*.json. Convention set in the PR #116 review:
