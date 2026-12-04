@@ -28,11 +28,20 @@
 // In both, every decision_replay / fingerprint_only block under the
 // vocabulary's own signal_types carries replay_class_assessment: unassessed, so
 // the vocabulary itself is clean and only the fixture is under test.
-// Traversal is a full walk (14): every replay_class key at any depth in a
-// crosswalk, and in vocabulary.yaml's signal_types subtree. A replay_class value
-// must be a string or a flat list of strings, an error in both modes (15).
-// Three mutation checks run copies of the validator: Rule A removed, the strict
-// switch forced off, and the shape rule removed. Each must flip a failure.
+// Traversal is a full walk (14, 19): every replay_class key at any depth in a
+// crosswalk and in the whole of vocabulary.yaml, except that the vocabulary's
+// descriptor_dimensions and its dimension definitions are not declarations. A
+// replay_class value must be a string or a flat list of strings, an error in
+// both modes (15).
+// The validator always runs from a temporary base checkout, as in the trusted
+// CI job, with an explicit base vocabulary.yaml or none, so no case depends on
+// the repo's own vocabulary.yaml. Once the base has a valid criteria_revision,
+// a PR vocabulary that deletes, renames or breaks it is an error and Rule A
+// stays strict (17). The vocabulary checks run even with no crosswalk files
+// (18).
+// Five mutation checks run copies of the validator: Rule A removed, the strict
+// switch forced off, the shape rule removed, the base switch removed, and the
+// vocabulary walk limited to signal_types. Each must flip a failure.
 'use strict'
 
 const fs = require('fs')
@@ -43,6 +52,8 @@ const { execFileSync } = require('child_process')
 
 const ROOT = path.resolve(__dirname, '..', '..')
 const VALIDATOR = path.join(ROOT, 'scripts', 'validate-crosswalks.js')
+const VALIDATOR_SRC = fs.readFileSync(VALIDATOR, 'utf8')
+const MATCH_TYPES_SRC = fs.readFileSync(path.join(ROOT, 'scripts', 'match-types.js'), 'utf8')
 const FIXTURE_NAME = 'zz-replay-assessment-tmp.yaml'
 
 const REAL_VOCAB = yaml.load(fs.readFileSync(path.join(ROOT, 'vocabulary.yaml'), 'utf8'))
@@ -60,7 +71,10 @@ function check(name, cond, detail) {
 
 function exec(validator, args) {
   try {
-    const out = execFileSync('node', [validator, ...args], { encoding: 'utf8', cwd: ROOT })
+    // NODE_PATH: the validator copy sits in a temporary base checkout with no
+    // node_modules of its own.
+    const env = { ...process.env, NODE_PATH: path.join(ROOT, 'node_modules') }
+    const out = execFileSync('node', [validator, ...args], { encoding: 'utf8', cwd: ROOT, env })
     return { exit: 0, out }
   } catch (e) {
     return { exit: e.status === undefined ? 1 : e.status, out: `${e.stdout || ''}${e.stderr || ''}` }
@@ -88,22 +102,34 @@ const STRICT_VOCAB = makeVocab(REV)
 const LENIENT_VOCAB = makeVocab(null)
 
 // Run a validator against a temporary data root holding the given
-// vocabulary.yaml text and one crosswalk. The filename must NOT begin with an
-// underscore (those are negative fixtures, which invert results).
-function runWithRoot(vocabText, yamlText, validator = VALIDATOR) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'replay-assessment-'))
+// vocabulary.yaml text and one crosswalk (none when yamlText is null). The
+// filename must NOT begin with an underscore (those are negative fixtures,
+// which invert results).
+// The validator runs as it does in the trusted CI job: from a separate base
+// checkout (a temporary directory holding a copy of the validator source,
+// possibly a mutant) whose own vocabulary.yaml is the base branch's. That base
+// vocabulary is baseVocabText, or absent when null (the default), so no case
+// depends on the repo's own vocabulary.yaml.
+function runWithRoot(vocabText, yamlText, validatorSrc = VALIDATOR_SRC, baseVocabText = null) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'replay-assessment-'))
+  const dir = path.join(tmp, 'data')
+  const base = path.join(tmp, 'base')
   try {
+    fs.mkdirSync(path.join(dir, 'crosswalk'), { recursive: true })
     fs.writeFileSync(path.join(dir, 'vocabulary.yaml'), vocabText, 'utf8')
-    fs.mkdirSync(path.join(dir, 'crosswalk'))
-    fs.writeFileSync(path.join(dir, 'crosswalk', FIXTURE_NAME), yamlText, 'utf8')
-    return exec(validator, [dir])
+    if (yamlText !== null) fs.writeFileSync(path.join(dir, 'crosswalk', FIXTURE_NAME), yamlText, 'utf8')
+    fs.mkdirSync(path.join(base, 'scripts'), { recursive: true })
+    fs.writeFileSync(path.join(base, 'scripts', 'validate-crosswalks.js'), validatorSrc, 'utf8')
+    fs.writeFileSync(path.join(base, 'scripts', 'match-types.js'), MATCH_TYPES_SRC, 'utf8')
+    if (baseVocabText !== null) fs.writeFileSync(path.join(base, 'vocabulary.yaml'), baseVocabText, 'utf8')
+    return exec(path.join(base, 'scripts', 'validate-crosswalks.js'), [dir])
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
+    fs.rmSync(tmp, { recursive: true, force: true })
   }
 }
 // Strict mode by default: most rules are stated against a vocabulary that
 // defines criteria_revision.
-const runWith = (yamlText, validator = VALIDATOR) => runWithRoot(STRICT_VOCAB, yamlText, validator)
+const runWith = (yamlText, validatorSrc = VALIDATOR_SRC) => runWithRoot(STRICT_VOCAB, yamlText, validatorSrc)
 const runLenient = yamlText => runWithRoot(LENIENT_VOCAB, yamlText)
 
 function fixtureLines(out, name = FIXTURE_NAME) {
@@ -496,13 +522,166 @@ for (const [label, value, shown] of [
   }
 }
 
+// 17. The base switch (Codex review 2, finding 1). In CI the validator runs
+// from the base branch checkout, whose own vocabulary.yaml is the base's. Once
+// the base has a valid criteria_revision, PR data cannot turn Rule A back into
+// a warning by deleting, renaming or breaking the key.
+{
+  const BASE_AT = `descriptor_dimensions.replay_class.criteria_revision: criteria_revision was ${JSON.stringify(REV)} on the base branch and is missing or malformed here`
+  const baseErr = out => out.split('\n').some(l => l.startsWith(`ERROR  vocabulary.yaml: ${BASE_AT}`))
+  const ruleAError = out => errorAt(out, 'requires replay_class_assessment') && !warnAt(out, 'requires replay_class_assessment')
+  const dropVocabMarkers = v => {
+    for (const entry of Object.values(v.signal_types || {})) {
+      if (entry && entry.descriptor_dimensions) delete entry.descriptor_dimensions.replay_class_assessment
+    }
+  }
+  // Codex's future-pr case: base with the revision; the PR deletes it and every
+  // marker, in vocabulary.yaml and in the crosswalk.
+  {
+    const r = runWithRoot(makeVocab(null, dropVocabMarkers), CASE1, VALIDATOR_SRC, STRICT_VOCAB)
+    check('17. future PR: base has the revision, PR removes it and every marker: exits non-zero', r.exit !== 0, `exit=${r.exit}`)
+    check('17. future PR: ERROR at vocabulary.yaml names the base revision', baseErr(r.out), r.out.split('\n').filter(l => /^ERROR/.test(l)).join('\n'))
+    check('17. future PR: Rule A is an error on the crosswalk', ruleAError(r.out), fixtureLines(r.out).join('\n'))
+    check('17. future PR: Rule A is an error on vocabulary.yaml',
+      errorAt(r.out, '.descriptor_dimensions.replay_class: "fingerprint_only" requires replay_class_assessment', 'vocabulary.yaml'))
+  }
+  // The revision removed, every declaration still marked: the removal alone fails.
+  {
+    const r = runWithRoot(LENIENT_VOCAB, CLEAN_CROSSWALK, VALIDATOR_SRC, STRICT_VOCAB)
+    check('17. base has the revision, PR deletes only the key: exits non-zero', r.exit !== 0 && baseErr(r.out), `exit=${r.exit}`)
+  }
+  // Renamed key.
+  {
+    const renamedKey = makeVocab(null, v => { v.descriptor_dimensions.replay_class.criteria_revison = REV })
+    const r = runWithRoot(renamedKey, CASE1, VALIDATOR_SRC, STRICT_VOCAB)
+    check('17. renamed key (criteria_revison): exits non-zero', r.exit !== 0, `exit=${r.exit}`)
+    check('17. renamed key: ERROR at vocabulary.yaml names the base revision', baseErr(r.out))
+    check('17. renamed key: Rule A is an error', ruleAError(r.out), fixtureLines(r.out).join('\n'))
+    const m = runWithRoot(renamedKey, CLEAN_CROSSWALK, VALIDATOR_SRC, STRICT_VOCAB)
+    check('17. renamed key: fails even with every declaration marked', m.exit !== 0 && baseErr(m.out), `exit=${m.exit}`)
+  }
+  // Malformed values.
+  for (const [label, rev] of [['""', ''], ['1', 1], ['null', null], ['"Replay Criteria"', 'Replay Criteria']]) {
+    const r = runWithRoot(makeVocab(null, v => { v.descriptor_dimensions.replay_class.criteria_revision = rev }), CASE1, VALIDATOR_SRC, STRICT_VOCAB)
+    check(`17. malformed ${label} against a base with the revision: exits non-zero, base error, Rule A strict`,
+      r.exit !== 0 && baseErr(r.out) && ruleAError(r.out), `exit=${r.exit}\n${r.out.split('\n').filter(l => /^ERROR/.test(l)).join('\n')}`)
+  }
+  // A reviewed change to another valid revision is allowed; Rule B accepts the
+  // PR's value, not the base's.
+  {
+    const NEXT = 'zz-replay-criteria-next'
+    const next = makeVocab(NEXT)
+    const withRev = v => flat(`  replay_class: decision_replay\n  replay_class_assessment: ${v}\n  replay_class_assessment_ref: "https://example.invalid/review/1"\n`)
+    const a = runWithRoot(next, CLEAN_CROSSWALK, VALIDATOR_SRC, STRICT_VOCAB)
+    check('17. PR changes the revision to another valid string: exits 0', a.exit === 0 && !baseErr(a.out), `exit=${a.exit}\n${a.out.split('\n').filter(l => /^ERROR/.test(l)).join('\n')}`)
+    const b = runWithRoot(next, withRev(NEXT), VALIDATOR_SRC, STRICT_VOCAB)
+    check('17. changed revision: the PR value is an allowed marker', b.exit === 0 && noFixtureLines(b.out), `exit=${b.exit}\n${fixtureLines(b.out).join('\n')}`)
+    const c = runWithRoot(next, withRev(REV), VALIDATOR_SRC, STRICT_VOCAB)
+    check('17. changed revision: the base value is no longer an allowed marker', c.exit !== 0 && errorAt(c.out, 'is not allowed'), `exit=${c.exit}`)
+    const d = runWithRoot(next, CASE1, VALIDATOR_SRC, STRICT_VOCAB)
+    check('17. changed revision: Rule A stays strict', d.exit !== 0 && ruleAError(d.out), `exit=${d.exit}`)
+  }
+  // A PR that adds the revision against a base without one is strict (13b);
+  // with neither, warning mode is unchanged.
+  {
+    const r = runWithRoot(LENIENT_VOCAB, CASE1, VALIDATOR_SRC, LENIENT_VOCAB)
+    check('17. base and PR without the revision: exits 0, Rule A a warning, no base error',
+      r.exit === 0 && warnAt(r.out, 'requires replay_class_assessment') && !errorAt(r.out, 'on the base branch', 'vocabulary.yaml'), `exit=${r.exit}`)
+    const s2 = runWithRoot(STRICT_VOCAB, CASE1, VALIDATOR_SRC, LENIENT_VOCAB)
+    check('17. base without, PR with the revision: Rule A is an error', s2.exit !== 0 && ruleAError(s2.out), `exit=${s2.exit}`)
+    const bad = runWithRoot(LENIENT_VOCAB, CASE1, VALIDATOR_SRC, makeVocab(null, v => { v.descriptor_dimensions.replay_class.criteria_revision = 1 }))
+    check('17. base with a malformed revision and PR without: warning mode', bad.exit === 0 && warnAt(bad.out, 'requires replay_class_assessment'), `exit=${bad.exit}`)
+  }
+  // Local run: the data root is the validator's own root, so there is no
+  // separate base, and a vocabulary without the revision is warning mode.
+  {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'replay-assessment-self-'))
+    try {
+      fs.mkdirSync(path.join(tmp, 'scripts'))
+      fs.mkdirSync(path.join(tmp, 'crosswalk'))
+      fs.writeFileSync(path.join(tmp, 'scripts', 'validate-crosswalks.js'), VALIDATOR_SRC, 'utf8')
+      fs.writeFileSync(path.join(tmp, 'scripts', 'match-types.js'), MATCH_TYPES_SRC, 'utf8')
+      fs.writeFileSync(path.join(tmp, 'vocabulary.yaml'), LENIENT_VOCAB, 'utf8')
+      fs.writeFileSync(path.join(tmp, 'crosswalk', FIXTURE_NAME), CASE1, 'utf8')
+      const noArg = exec(path.join(tmp, 'scripts', 'validate-crosswalks.js'), [])
+      check('17. local run (no data argument), no revision: exits 0 with a warning', noArg.exit === 0 && warnAt(noArg.out, 'requires replay_class_assessment'), `exit=${noArg.exit}`)
+      const selfArg = exec(path.join(tmp, 'scripts', 'validate-crosswalks.js'), [tmp])
+      check('17. data argument equal to the validator root: exits 0 with a warning', selfArg.exit === 0 && warnAt(selfArg.out, 'requires replay_class_assessment'), `exit=${selfArg.exit}`)
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  }
+}
+
+// 18. No crosswalk files (Codex review 2, finding 2). The vocabulary checks
+// and the criteria_revision checks run before the no-crosswalk exit.
+{
+  const dropCR = v => { delete v.signal_types.completion_ratio.descriptor_dimensions.replay_class_assessment }
+  const clean = runWithRoot(STRICT_VOCAB, null)
+  check('18. empty crosswalk, clean vocabulary: exits 0', clean.exit === 0 && clean.out.includes('No crosswalk YAML files found.'), `exit=${clean.exit}\n${clean.out}`)
+  const unmarked = runWithRoot(makeVocab(REV, dropCR), null)
+  check('18. empty crosswalk, unmarked vocabulary declaration: exits non-zero', unmarked.exit !== 0, `exit=${unmarked.exit}\n${unmarked.out}`)
+  check('18. empty crosswalk, unmarked vocabulary declaration: error names the path',
+    errorAt(unmarked.out, 'signal_types.completion_ratio.descriptor_dimensions.replay_class: "fingerprint_only" requires replay_class_assessment', 'vocabulary.yaml'))
+  const lenient = runWithRoot(makeVocab(null, dropCR), null)
+  check('18. empty crosswalk, lenient: exits 0 and prints the warning', lenient.exit === 0 && warnAt(lenient.out, 'requires replay_class_assessment', 'vocabulary.yaml'), `exit=${lenient.exit}`)
+  const malformed = runWithRoot(makeVocab(null, v => { v.descriptor_dimensions.replay_class.criteria_revision = '' }), null)
+  check('18. empty crosswalk, malformed revision: exits non-zero', malformed.exit !== 0 && errorAt(malformed.out, 'criteria_revision: must be', 'vocabulary.yaml'), `exit=${malformed.exit}`)
+  const future = runWithRoot(LENIENT_VOCAB, null, VALIDATOR_SRC, STRICT_VOCAB)
+  check('18. empty crosswalk, base has the revision, PR removes it: exits non-zero', future.exit !== 0 && errorAt(future.out, 'on the base branch', 'vocabulary.yaml'), `exit=${future.exit}`)
+  const shape = runWithRoot(makeVocab(REV, v => { v.signal_types.completion_ratio.descriptor_dimensions.replay_class = [['fingerprint_only']] }), null)
+  check('18. empty crosswalk, vocabulary shape error: exits non-zero', shape.exit !== 0 && errorAt(shape.out, 'must be a string or a flat list of strings', 'vocabulary.yaml'), `exit=${shape.exit}`)
+}
+
+// 19. vocabulary.yaml is walked whole (Codex review 2, finding 3). The
+// completion_ratio declaration moved out of signal_types, marker dropped, must
+// fail at its new path; with the marker kept, no replay diagnostic.
+{
+  const moveTo = (dest, keepMarker) => v => {
+    const block = v.signal_types.completion_ratio.descriptor_dimensions
+    delete v.signal_types.completion_ratio.descriptor_dimensions
+    if (!keepMarker) delete block.replay_class_assessment
+    v[dest] = v[dest] && typeof v[dest] === 'object' && !Array.isArray(v[dest]) ? v[dest] : {}
+    v[dest].completion_ratio = { descriptor_dimensions: block }
+  }
+  for (const dest of ['decision_trajectory', 'extra', 'descriptor_examples', 'system_attributes', 'record_profiles']) {
+    const at = `${dest}.completion_ratio.descriptor_dimensions.replay_class: "fingerprint_only" requires replay_class_assessment`
+    const bad = runWithRoot(makeVocab(REV, moveTo(dest, false)), VOCAB_PROBE_XW)
+    check(`19. declaration moved to ${dest}, unmarked: exits non-zero`, bad.exit !== 0, `exit=${bad.exit}`)
+    check(`19. declaration moved to ${dest}, unmarked: error names vocabulary.yaml and the path`, errorAt(bad.out, at, 'vocabulary.yaml'), fixtureLines(bad.out, 'vocabulary.yaml').join('\n'))
+    const good = runWithRoot(makeVocab(REV, moveTo(dest, true)), VOCAB_PROBE_XW)
+    check(`19. declaration moved to ${dest}, marked: no replay diagnostic on vocabulary.yaml`,
+      !fixtureLines(good.out, 'vocabulary.yaml').some(l => l.includes('replay_class')), fixtureLines(good.out, 'vocabulary.yaml').join('\n'))
+  }
+  // Deeper, inside a list, and in the lenient mode as a warning.
+  {
+    const deep = makeVocab(REV, v => { v.constraints = [{ example: { nested: [{ replay_class: 'decision_replay' }] } }] })
+    const r = runWithRoot(deep, VOCAB_PROBE_XW)
+    check('19. declaration deep in a vocabulary list: exits non-zero', r.exit !== 0 && errorAt(r.out, 'constraints.0.example.nested.0.replay_class: "decision_replay" requires replay_class_assessment', 'vocabulary.yaml'), `exit=${r.exit}`)
+    const l = runWithRoot(makeVocab(null, moveTo('extra', false)), VOCAB_PROBE_XW)
+    check('19. moved declaration, lenient: a warning at the new path', warnAt(l.out, 'extra.completion_ratio.descriptor_dimensions.replay_class: "fingerprint_only" requires replay_class_assessment', 'vocabulary.yaml'), `exit=${l.exit}`)
+    const sh = runWithRoot(makeVocab(REV, v => { v.extra = { replay_class: [['decision_replay']] } }), VOCAB_PROBE_XW)
+    check('19. shape rule outside signal_types', sh.exit !== 0 && errorAt(sh.out, 'extra.replay_class: must be a string or a flat list of strings', 'vocabulary.yaml'), `exit=${sh.exit}`)
+    const md = runWithRoot(makeVocab(REV, v => { v.decision_trajectory = { x: { replay_class_assessment: 'unassessed' } } }), VOCAB_PROBE_XW)
+    check('19. Rule D outside signal_types', md.exit !== 0 && errorAt(md.out, 'decision_trajectory.x.replay_class_assessment: no replay_class in this block', 'vocabulary.yaml'), `exit=${md.exit}`)
+  }
+  // descriptor_dimensions holds definitions: the replay_class definition is not
+  // a declaration and not subject to the shape rule (the baselines in 0. show
+  // it), but a declaration below a dimension definition is still walked.
+  {
+    const r = runWithRoot(makeVocab(REV, v => { v.descriptor_dimensions.replay_class.examples = [{ replay_class: 'decision_replay' }] }), VOCAB_PROBE_XW)
+    check('19. declaration below the replay_class definition: exits non-zero', r.exit !== 0 && errorAt(r.out, 'descriptor_dimensions.replay_class.examples.0.replay_class: "decision_replay" requires replay_class_assessment', 'vocabulary.yaml'), `exit=${r.exit}`)
+    const clean = runWithRoot(STRICT_VOCAB, VOCAB_PROBE_XW)
+    check('19. the definition descriptor_dimensions.replay_class draws no replay diagnostic',
+      clean.exit === 0 && !fixtureLines(clean.out, 'vocabulary.yaml').some(l => l.includes('replay_class')), fixtureLines(clean.out, 'vocabulary.yaml').join('\n'))
+  }
+}
+
 // Mutation checks: copies of the validator with Rule A removed, and with the
 // strict switch forced off, must each let case 1 through in strict mode. If
 // either does not flip, case 1 is not shown to depend on that code.
 function withMutant(src, fn) {
-  const mutant = path.join(ROOT, 'scripts', 'zz-validate-mutant-tmp.js')
-  fs.writeFileSync(mutant, src, 'utf8')
-  try { fn(mutant) } finally { fs.unlinkSync(mutant) }
+  fn(src)
 }
 {
   const src = fs.readFileSync(VALIDATOR, 'utf8')
@@ -513,7 +692,7 @@ function withMutant(src, fn) {
     check('mutation: with Rule A removed, case 1 exits 0', r.exit === 0, `exit=${r.exit}\n${fixtureLines(r.out).join('\n')}`)
     check('mutation: with Rule A removed, case 1 has no requires-marker diagnostic', !fixtureLines(r.out).some(l => l.includes('requires replay_class_assessment')))
   })
-  const strictLine = "const replayStrict = replayRevisionPresent\n"
+  const strictLine = "const replayStrict = replayRevisionPresent || baseReplayRevision !== null\n"
   check('mutation: strict switch located in the validator source', src.split(strictLine).length === 2)
   withMutant(src.replace(strictLine, 'const replayStrict = false\n'), mutant => {
     const r = runWith(CASE1, mutant)
@@ -526,11 +705,38 @@ function withMutant(src, fn) {
 // (an alternative-format file, which no enum check reads) passes again.
 {
   const src = fs.readFileSync(VALIDATOR, 'utf8')
-  const shapeLine = "if (hasRc && !replayClassShapeOk(node.replay_class)) {"
+  const shapeLine = "if (hasRc && !isDefinitions && !replayClassShapeOk(node.replay_class)) {"
   check('mutation: shape rule located in the validator source', src.split(shapeLine).length === 2)
   withMutant(src.replace(shapeLine, 'if (false) {'), mutant => {
     const r = runWith(dumpDoc({ ...PROBE_BASE, descriptor_dimensions: { replay_class: [['decision_replay']] } }), mutant)
     check('mutation: with the shape rule removed, nested-list-value exits 0', r.exit === 0, `exit=${r.exit}\n${fixtureLines(r.out).join('\n')}`)
+  })
+}
+
+// Mutation: with the base switch removed, Codex's future-pr case passes again.
+{
+  const src = fs.readFileSync(VALIDATOR, 'utf8')
+  const baseLine = 'const baseReplayRevision = readBaseReplayRevision()\n'
+  check('mutation: base switch located in the validator source', src.split(baseLine).length === 2)
+  withMutant(src.replace(baseLine, 'const baseReplayRevision = null\n'), mutant => {
+    const r = runWithRoot(LENIENT_VOCAB, CASE1, mutant, STRICT_VOCAB)
+    check('mutation: with the base switch removed, the future-PR case exits 0', r.exit === 0, `exit=${r.exit}\n${r.out.split('\n').filter(l => /^ERROR/.test(l)).join('\n')}`)
+  })
+}
+// Mutation: with the vocabulary walk limited to signal_types again, a moved
+// declaration passes.
+{
+  const src = fs.readFileSync(VALIDATOR, 'utf8')
+  const walkLine = 'validateReplayAssessments(vocab, VOCAB_PATH, { isVocabulary: true })\n'
+  check('mutation: vocabulary walk located in the validator source', src.split(walkLine).length === 2)
+  withMutant(src.replace(walkLine, 'validateReplayAssessments({ signal_types: vocab.signal_types }, VOCAB_PATH, { isVocabulary: true })\n'), mutant => {
+    const r = runWithRoot(makeVocab(REV, v => {
+      const block = v.signal_types.completion_ratio.descriptor_dimensions
+      delete v.signal_types.completion_ratio.descriptor_dimensions
+      delete block.replay_class_assessment
+      v.extra = { completion_ratio: { descriptor_dimensions: block } }
+    }), VOCAB_PROBE_XW, mutant)
+    check('mutation: with the walk limited to signal_types, a moved declaration exits 0', r.exit === 0, `exit=${r.exit}`)
   })
 }
 
