@@ -257,6 +257,7 @@ descriptor_dimensions:
       which point the debit is durable on the Cycles ledger.
 
     replay_class: decision_replay
+    replay_class_assessment: unassessed
     note_replay: >
       A Cycles decision can be replayed in the sense that, given the same
       subject, action, and idempotency key, the server returns an identical

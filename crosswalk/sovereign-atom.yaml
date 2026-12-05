@@ -170,6 +170,7 @@ mappings:
       refusal_authority: consumer_policy
       invariant_survival: post_action
       replay_class: decision_replay
+      replay_class_assessment: unassessed
       governed_action_class: delegate
     requires:
       - observation_window

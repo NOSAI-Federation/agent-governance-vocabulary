@@ -325,6 +325,7 @@ descriptor_dimensions:
   # they cannot — the package records evidence about actions, not an
   # executable action log.
   replay_class: decision_replay
+  replay_class_assessment: unassessed
   governed_action_class: publish
 
 # ─────────────────────────────────────────────────

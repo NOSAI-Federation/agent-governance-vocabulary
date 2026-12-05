@@ -247,6 +247,7 @@ descriptor_dimensions:
       cross-agent call.
 
     replay_class: decision_replay
+    replay_class_assessment: unassessed
     replay_notes: >
       Given the receipt envelope + JWKS, any verifier can replay the
       identity decision offline by re-checking the dual signatures
@@ -273,6 +274,7 @@ descriptor_dimensions:
     refusal_authority: consumer_policy
     invariant_survival: post_action
     replay_class: fingerprint_only
+    replay_class_assessment: unassessed
     replay_notes: >
       The ratio itself is replayable from the issuer's canonical
       output; the underlying per-task interaction records that
