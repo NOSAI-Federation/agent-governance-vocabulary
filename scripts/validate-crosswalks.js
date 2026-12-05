@@ -491,6 +491,184 @@ function validateSignalTypes(doc, file) {
   }
 }
 
+// replay_class assessment marker (#267). The two keys annotate a replay_class
+// value in the same descriptor block; they are not dimensions.
+//   A. replay_class decision_replay or fingerprint_only (string, or a list
+//      containing one) requires replay_class_assessment. This is an error once
+//      the loaded vocabulary.yaml has an own key
+//      descriptor_dimensions.replay_class.criteria_revision, and a warning while
+//      it has none. The trusted CI job runs the base branch's validator against
+//      the PR's vocabulary.yaml, so a PR that adds criteria_revision is held to
+//      the error form by trusted code: every declaration must carry the marker.
+//      A criteria_revision that is present but not a non-empty string matching
+//      REPLAY_REVISION_PATTERN is itself an error on vocabulary.yaml, and Rule A
+//      stays strict: a malformed revision must not fall back to warnings.
+//      Rule A is also strict when the validator's own root (the base branch
+//      in CI) has a valid criteria_revision; the PR's vocabulary.yaml then
+//      must keep a valid one (see BASE_VOCAB_PATH below).
+//   B. replay_class_assessment is "unassessed" or exactly the vocabulary's
+//      descriptor_dimensions.replay_class.criteria_revision.
+//   C. Any value other than "unassessed" requires replay_class_assessment_ref,
+//      a string starting with https://.
+//   D. Either key in a block with no replay_class, or with only full_replay or
+//      no_replay, annotates nothing and is an error.
+const REPLAY_ASSESSMENT_KEYS = new Set(['replay_class_assessment', 'replay_class_assessment_ref'])
+const REPLAY_ASSESSED_CLASSES = new Set(['decision_replay', 'fingerprint_only'])
+const REPLAY_UNASSESSED = 'unassessed'
+const REPLAY_REVISION_PATTERN = /^[a-z0-9][a-z0-9.-]*$/
+const replayClassDef = (vocab.descriptor_dimensions || {}).replay_class
+const replayRevisionPresent = !!replayClassDef && typeof replayClassDef === 'object' && own(replayClassDef, 'criteria_revision')
+const replayRevisionRaw = replayRevisionPresent ? replayClassDef.criteria_revision : undefined
+const replayRevisionValid = typeof replayRevisionRaw === 'string' && REPLAY_REVISION_PATTERN.test(replayRevisionRaw)
+// The revision Rule B accepts; null when absent or malformed, so a malformed
+// value is never an allowed marker.
+const replayCriteriaRevision = replayRevisionValid ? replayRevisionRaw : null
+if (replayRevisionPresent && !replayRevisionValid) {
+  err(VOCAB_PATH, `descriptor_dimensions.replay_class.criteria_revision: must be a non-empty string matching ${REPLAY_REVISION_PATTERN}, got ${JSON.stringify(replayRevisionRaw)}; Rule A is strict for this run`)
+}
+// The base switch. In CI the validator runs from the base branch checkout
+// against the PR's data root, so its own repository root holds the base
+// branch's vocabulary.yaml. Once the base has a valid criteria_revision, PR
+// data cannot switch Rule A back to warnings by deleting, renaming or breaking
+// the key: that is an error, and Rule A stays strict. A PR that changes the
+// revision to another valid string is a reviewed vocabulary change and is
+// allowed; Rule B then accepts the PR's value. When the data root is the
+// validator's own root (a local run) there is no separate base and this is a
+// no-op.
+const BASE_VOCAB_PATH = path.join(__dirname, '..', 'vocabulary.yaml')
+function readBaseReplayRevision() {
+  if (!fs.existsSync(BASE_VOCAB_PATH)) return null
+  if (fs.realpathSync(BASE_VOCAB_PATH) === fs.realpathSync(VOCAB_PATH)) return null
+  let base
+  try {
+    base = yaml.load(fs.readFileSync(BASE_VOCAB_PATH, 'utf8'))
+  } catch (e) {
+    console.log(`FAIL: base vocabulary.yaml (${BASE_VOCAB_PATH}) does not parse: ${e.message}`)
+    process.exit(1)
+  }
+  const def = base && typeof base === 'object' ? (base.descriptor_dimensions || {}).replay_class : undefined
+  const rev = def && typeof def === 'object' && own(def, 'criteria_revision') ? def.criteria_revision : undefined
+  return typeof rev === 'string' && REPLAY_REVISION_PATTERN.test(rev) ? rev : null
+}
+const baseReplayRevision = readBaseReplayRevision()
+if (baseReplayRevision !== null && !replayRevisionValid) {
+  err(VOCAB_PATH, `descriptor_dimensions.replay_class.criteria_revision: criteria_revision was ${JSON.stringify(baseReplayRevision)} on the base branch and is missing or malformed here; Rule A is strict for this run`)
+}
+const replayStrict = replayRevisionPresent || baseReplayRevision !== null
+const reportMissingReplayMarker = (file, msg) => (replayStrict ? err : warn)(file, msg)
+
+function checkReplayAssessment(block, file, dotPathPrefix) {
+  if (!block || typeof block !== 'object' || Array.isArray(block)) return
+  const hasAssessment = own(block, 'replay_class_assessment')
+  const hasRef = own(block, 'replay_class_assessment_ref')
+  const rc = own(block, 'replay_class') ? block.replay_class : undefined
+  const rcValues = rc === undefined ? [] : (Array.isArray(rc) ? rc : [rc])
+  const assessed = rcValues.some(v => typeof v === 'string' && REPLAY_ASSESSED_CLASSES.has(v))
+  if (!assessed) {
+    // Rule D
+    for (const k of ['replay_class_assessment', 'replay_class_assessment_ref']) {
+      if (!own(block, k)) continue
+      err(file, `${dotPathPrefix}.${k}: ${rc === undefined ? 'no replay_class in this block' : `replay_class is ${JSON.stringify(rc)}`}, so this key annotates nothing (it applies only beside decision_replay or fingerprint_only)`)
+    }
+    return
+  }
+  if (!hasAssessment) {
+    // Rule A
+    reportMissingReplayMarker(file, `${dotPathPrefix}.replay_class: ${JSON.stringify(rc)} requires replay_class_assessment ("${REPLAY_UNASSESSED}"${replayCriteriaRevision ? ` or "${replayCriteriaRevision}"` : ''})${replayStrict ? '' : '; a warning until vocabulary.yaml defines descriptor_dimensions.replay_class.criteria_revision, an error after'}`)
+    if (hasRef) err(file, `${dotPathPrefix}.replay_class_assessment_ref: present without replay_class_assessment`)
+    return
+  }
+  const a = block.replay_class_assessment
+  // Rule B
+  const allowedValues = [REPLAY_UNASSESSED].concat(replayCriteriaRevision ? [replayCriteriaRevision] : [])
+  if (typeof a !== 'string' || !allowedValues.includes(a)) {
+    err(file, `${dotPathPrefix}.replay_class_assessment: ${JSON.stringify(a)} is not allowed (allowed: ${allowedValues.join(', ')}; the revision is descriptor_dimensions.replay_class.criteria_revision in vocabulary.yaml)`)
+  }
+  // Rule C
+  if (a !== REPLAY_UNASSESSED) {
+    const ref = block.replay_class_assessment_ref
+    if (!hasRef) {
+      err(file, `${dotPathPrefix}.replay_class_assessment_ref: required when replay_class_assessment is not "${REPLAY_UNASSESSED}" (a https:// link to the review)`)
+    } else if (typeof ref !== 'string' || !ref.startsWith('https://')) {
+      err(file, `${dotPathPrefix}.replay_class_assessment_ref: must be a string starting with https://, got ${JSON.stringify(ref)}`)
+    }
+  }
+}
+
+// Apply checkReplayAssessment by walking the whole document: every object and
+// array at any depth, on every crosswalk format (standard, alternative,
+// pairwise, incubation, reverse, A2A signals). Every object with an own
+// replay_class key is checked; every object with a marker key and no
+// replay_class gets Rule D. A location-based visitor missed declarations in
+// shapes it did not list (descriptor blocks inside arrays, per-signal blocks
+// two levels deep, A2A signals.<key>.descriptor_dimensions), so no location is
+// trusted to be the only one.
+// Shape rule, an error in both modes: a replay_class value is a string or a
+// flat list of strings. A nested list, object, number or null would otherwise
+// carry a class past Rule A.
+// vocabulary.yaml is walked whole, the same way, with two exemptions for its
+// top-level descriptor_dimensions, which holds dimension definitions: the
+// definition descriptor_dimensions.replay_class is exempt from the shape rule,
+// and neither descriptor_dimensions itself (its replay_class key is that
+// definition) nor the descriptor_dimensions.<dim> objects are declarations.
+// Everything else, including deeper levels, is walked, so a declaration moved
+// out of signal_types (to decision_trajectory, extra, anywhere) is still
+// checked.
+function replayClassShapeOk(rc) {
+  if (typeof rc === 'string') return true
+  return Array.isArray(rc) && rc.every(v => typeof v === 'string')
+}
+
+// Display form of a structural path, for messages only. Plain keys and array
+// indices are joined with dots; any other key (empty, or containing a dot,
+// bracket, quote or space) is written as ["..."], so two different paths never
+// print the same. No decision reads this string: the definitions exemption
+// below compares the path array itself.
+const PLAIN_PATH_KEY = /^[A-Za-z0-9_-]+$/
+function formatReplayPath(segments) {
+  let out = ''
+  for (const seg of segments) {
+    if (typeof seg === 'number') out += out === '' ? String(seg) : `.${seg}`
+    else if (PLAIN_PATH_KEY.test(seg)) out += out === '' ? seg : `.${seg}`
+    else out += `[${JSON.stringify(seg)}]`
+  }
+  return out
+}
+
+function validateReplayAssessments(doc, file, { isVocabulary = false } = {}) {
+  const ancestors = new Set()
+  // segments: the structural path from the document root, string keys for
+  // mapping entries and numbers for array indices.
+  const walk = (node, segments) => {
+    if (!node || typeof node !== 'object' || ancestors.has(node)) return
+    ancestors.add(node)
+    if (Array.isArray(node)) {
+      node.forEach((item, i) => walk(item, segments.concat([i])))
+    } else {
+      // vocabulary.yaml: the object that is the root mapping's own
+      // descriptor_dimensions value holds the replay_class definition, and its
+      // direct children are dimension definitions. Decided on the path array
+      // (length 1 or 2, first segment the string key descriptor_dimensions at
+      // the root), never on a joined string: a root key "" or
+      // "descriptor_dimensions.example" must not alias these locations.
+      const underDefinitions = isVocabulary && segments[0] === 'descriptor_dimensions'
+      const isDefinitions = underDefinitions && segments.length === 1
+      const isDimensionDef = underDefinitions && segments.length === 2
+      const hasRc = own(node, 'replay_class')
+      const at = formatReplayPath(segments)
+      if (hasRc && !isDefinitions && !replayClassShapeOk(node.replay_class)) {
+        err(file, `${formatReplayPath(segments.concat(['replay_class']))}: must be a string or a flat list of strings, got ${JSON.stringify(node.replay_class)}`)
+      }
+      if (!isDefinitions && !isDimensionDef && (hasRc || own(node, 'replay_class_assessment') || own(node, 'replay_class_assessment_ref'))) {
+        checkReplayAssessment(node, file, at)
+      }
+      for (const [k, v] of Object.entries(node)) walk(v, segments.concat([k]))
+    }
+    ancestors.delete(node)
+  }
+  walk(doc, [])
+}
+
 // Prose annotations that may sit beside descriptor values: `note`, `notes`,
 // `<dimension>_notes` and `note_<anything>`. Every other key in a descriptor
 // block is expected to name a dimension in vocabulary.yaml.
@@ -541,6 +719,8 @@ function validateDescriptorBlock(block, file, dotPathPrefix) {
       checkDescriptorNote(dimName, value, file, `${dotPathPrefix}.${dimName}`)
       continue
     }
+    // Checked by validateReplayAssessments, which runs on every format.
+    if (REPLAY_ASSESSMENT_KEYS.has(dimName)) continue
     const allowed = descriptorEnums[dimName]
     if (!allowed) {
       // A misspelled dimension used to pass silently, because nothing read it.
@@ -582,6 +762,7 @@ function classifyDescriptorShape(dims) {
   let flat = 0
   for (const [key, value] of Object.entries(dims)) {
     if (isDescriptorNoteKey(key)) continue
+    if (REPLAY_ASSESSMENT_KEYS.has(key)) continue
     if (value && typeof value === 'object' && !Array.isArray(value)) nested++
     else flat++
   }
@@ -799,6 +980,8 @@ function validateFile(file) {
   // record_profiles is checked on every crosswalk shape, before the early
   // returns below, so a malformed list cannot hide in a special format.
   validateRecordProfiles(doc, file)
+  // replay_class assessment marker (#267), on every format for the same reason.
+  validateReplayAssessments(doc, file)
 
   if (doc.crosswalk_type === 'pairwise_composition') {
     validateSystemAttributes(doc, file)
@@ -835,9 +1018,21 @@ function validateFile(file) {
   validateDescriptors(doc, file)
 }
 
+// vocabulary.yaml's replay_class declarations (#267), walked over the whole
+// file. Runs before the no-crosswalk exit below, so a data tree with no
+// crosswalk files still gets the vocabulary checks, and the criteria_revision
+// errors recorded at load time are reported.
+validateReplayAssessments(vocab, VOCAB_PATH, { isVocabulary: true })
+
 const files = walkYaml(CROSSWALK_DIR)
 if (files.length === 0) {
   console.log('No crosswalk YAML files found.')
+  for (const w of warnings) console.log(w)
+  if (errors.length > 0) {
+    for (const e of errors) console.log(e)
+    console.log(`FAIL: ${errors.length} error(s), ${warnings.length} warning(s) in vocabulary.yaml with no crosswalk files`)
+    process.exit(1)
+  }
   process.exit(0)
 }
 
