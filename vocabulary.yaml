@@ -91,8 +91,8 @@ signal_types:
 
   security_posture:
     status: proposed
-    review_by: "2026-12-08"
-    review_exception: "Temporary exception, issue #284: review_by moved from 2026-11-23 to 2026-12-08 so validation passes while the review of this entry is open. This is not a re-date on fresh evidence and not a decision to keep the term."
+    review_by: "2027-03-08"
+    review_evidence: 'Re-dated at the 2026-12-08 review in issue #284 on fresh evidence. AgentGraph signed a SecurityPostureAttestation for github:agent-passport-system/agent-passport-system at 2026-12-07T18:59:56Z (kid agentgraph-security-v1). Its JWS verifies against the published JWKS and a copy with trustScore changed does not. The JWS, the JWKS snapshot and verify.py are in fixtures/security-posture-agentgraph/, and anyone can repeat the check live against the public scan endpoint.'
     promotion_trigger: 'A second independent implementation meeting the CONTRIBUTING criteria: independent maintainership, independent codebase, compatible emitted artifact, and a published fixture or conformance vector.'
     definition: "Wallet-discoverable: signed subject is the artifact (repo, commit, output), wallet is lookup key."
     issuers_in_production: ["AgentGraph"]
@@ -326,9 +326,9 @@ signal_types:
       measurement_point: mutation_boundary
 
   bilateral_receipt:
-    status: reserved
-    review_by: "2026-12-08"
-    review_exception: "Temporary exception, issue #300: review_by moved from 2026-11-30 to 2026-12-08 so validation passes while the review of this entry is open. This is not a re-date on fresh evidence and not a decision to keep the term."
+    status: deprecated
+    deprecation_issue: 300
+    deprecation_note: 'Deprecated at the 2026-12-08 review in issue #300 because no qualifying emitted row reached the registry by the review date. Deprecation does not reject pull request #304. The term returns to reserved when a qualifying emitted row and its published vector are merged.'
     promotion_trigger: >
       Leaving `reserved` requires at least one QUALIFYING EMITTED crosswalk row:
       a real receipt whose signed preimage carries `purpose`, from any
