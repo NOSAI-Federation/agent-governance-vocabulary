@@ -509,8 +509,10 @@ descriptor_dimensions:
       including a missing input, policy version or evaluator version, produces
       replay unavailable. Evidence that fails a required integrity, binding or
       ordering check is reported as invalid. Neither outcome is a reproduced
-      determination. If valid historical inputs and versions produce a
-      different determination, the checker reports a reproduction mismatch.
+      determination. A checker may also report missing evidence as a fault in
+      the record, provided it reports replay unavailable. If valid historical
+      inputs and versions produce a different determination, the checker
+      reports a reproduction mismatch.
       The replay result stays distinguishable from the determination being
       reproduced, so a reproduced denial is a successful replay.
       The crosswalk must point to vectors for:
