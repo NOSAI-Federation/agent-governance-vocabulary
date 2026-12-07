@@ -1194,3 +1194,4 @@ console.log(`PASS: 0 errors, ${warnings.length} warning(s) across ${files.length
 process.exit(0)
 // ruleset test
 // ruleset test 2
+# ruleset test e
