@@ -69,3 +69,4 @@ fetch:
     signed: "object containing the attested payload; fields vary by attestation type"
     sig: "base64 signature over the signed payload"
     expiry: "ISO 8601 timestamp"
+# ruleset test
