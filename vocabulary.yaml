@@ -18,20 +18,22 @@ status: "draft - open for WG review"
 signal_types:
   wallet_state:
     status: proposed
-    review_by: "2026-12-11"
+    review_by: "2027-02-28"
     promotion_trigger: 'A second independent implementation meeting the CONTRIBUTING criteria: independent maintainership, independent codebase, compatible emitted artifact, and a published fixture or conformance vector.'
     definition: "Foundation-layer wallet attestation: balances, on-chain holdings, identity attachments."
     issuers_in_production: ["InsumerAPI"]
     notes: |
-      Re-dated 2026-09-12 at the 2026-09-23 sunset (issue #164, per-row review).
-      Fresh evidence per CONTRIBUTING criterion (4), a published fixture or
-      conformance vector a third party can check: the InsumerAPI vector set,
-      pinned by git revision, tree object and SHA-256 digest in
-      crosswalk/insumerapi.yaml under signal_types.wallet_state.conformance_vectors,
-      together with the verifier versions and the key snapshot that evidence was
-      checked under. Still one implementation;
-      promotion_trigger unchanged. Next review_by is 2026-12-11, ninety days from
-      the 2026-09-12 re-date, matching the domain_incubation cadence.
+      Re-dated 2026-11-30 ahead of the 2026-12-11 sunset, on the per-row route of
+      issue #164. Fresh evidence per CONTRIBUTING criterion (4), a published
+      fixture or conformance vector a third party can check: the InsumerAPI
+      vector set (30 vectors, the newest issued 2026-11-30), pinned by git
+      revision, tree object and SHA-256 digest in crosswalk/insumerapi.yaml under
+      signal_types.wallet_state.conformance_vectors, together with the verifier
+      versions and the key snapshot that evidence was checked under. A passing
+      run is the issuer's verifier agreeing with the issuer's expectations, not
+      an independent confirmation. Still one implementation; promotion_trigger
+      unchanged. Next review_by is 2027-02-28, ninety days from the 2026-11-30
+      re-date. Previous re-date: 2026-09-12 (issue #164, PR #166), on 23 vectors.
 
   behavioral_trust:
     status: canonical
