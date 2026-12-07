@@ -34,3 +34,4 @@ A maintainer may step down at any time. Their access is removed on request, and 
 An account whose access presents an immediate security risk can have that access suspended temporarily without waiting 14 days. The owner records the reason publicly as soon as doing so is safe and opens the normal review for the lasting decision. This exception does not authorize adding an owner or granting new access.
 
 This is the process proposed in the migration plan ([#247](https://github.com/NOSAI-Federation/agent-governance-vocabulary/pull/247)). The pull request that added this file followed it.
+# ruleset test g
