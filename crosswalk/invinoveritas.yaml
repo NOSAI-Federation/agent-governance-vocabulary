@@ -45,30 +45,35 @@ signal_types:
   settlement_witness:
     canonical: settlement_witness
     internal: invinoveritas.payment_receipt.v1
-    match: partial
+    match: exact
     evidence: emitted
-    source_path: "https://github.com/babyblueviper1/invinoveritas/blob/ea7bb174cb721f8fce7ad74256249dbbe9dfb56a/examples/payment-receipt/exhibit3_settled_receipt.json#response.receipt.settlement_status"
+    source_path: "https://github.com/babyblueviper1/invinoveritas/blob/dee9270ec7666dd4e6449cf24da716a03adb6d52/examples/payment-receipt/delivered-resource/receipt.json#response.receipt.job_state"
     notes: |
       POST /payment-receipt (free) takes the governing verdict event, the payment
-      args it bound and the settlement tx hash, and returns a signed receipt whose
-      subject is the settlement event (settlement_id = the tx hash). It reports
-      settlement_status, amount_matches and payee_matches, checked against the
-      terms the verdict bound (observed from the tx's token Transfer logs), and
-      carries the governing verdict in facilitator_verdict.
-      Why partial: settlement_witness covers a payment for a delivered resource
-      or task. This receipt verifies the payment (amount and payee) but records
-      job_state paid_no_output_recorded, with output_hash and terms_hash null.
-      That does not mean nothing was delivered; it means this receipt does not
-      establish delivery.
-      retry_state: the fixture reports paid_do_not_retry with
-      authorization_used_on_chain true, and the EIP-3009 nonce equals the
-      verdict's decision_ref. A reader can confirm the used nonce with
-      authorizationState(payer, nonce) on the token contract. The server code
-      that derives retry_state is not in the cited repository, so no claim is
-      made here about how it is computed beyond what the fixture shows.
+      args it bound, the settlement tx hash, the hash of the accepted terms and the
+      hash of the bytes delivered, and returns a signed receipt whose subject is the
+      settlement event (settlement_id = the tx hash). It reports settlement_status,
+      amount_matches and payee_matches (observed from the tx's token Transfer logs,
+      checked against the terms the verdict bound), terms_hash, output_hash and
+      job_state, and carries the governing verdict in facilitator_verdict.
+      Why exact: the cited fixture is a real purchase from an outside x402 seller
+      (OneSource block-number endpoint, Base tx 0x596203b4...f022): settlement_status
+      valid, amount_matches and payee_matches true, terms_hash and output_hash set,
+      job_state paid_output_recorded. That is a signed post-execution attestation
+      that a payment for a delivered resource occurred and was verified against its
+      expected terms, carrying the outcome verdict.
+      Third-party check: the fixture's check.py re-derives every hash and both
+      signatures offline, and with --rpc reads the settlement from Base. Toshikatsu
+      Oga's corpus x402-delivered-resource-v0 grades it in CI on every change
+      (12 of 12, his reader's answers).
+      Not every receipt binds delivery: a receipt built without output_hash records
+      job_state paid_no_output_recorded and establishes the payment only (example:
+      examples/payment-receipt/exhibit3_settled_receipt.json at ea7bb17).
+      retry_state: paid_do_not_retry with the EIP-3009 nonce equal to the verdict's
+      decision_ref; a reader can confirm the used nonce with
+      authorizationState(payer, nonce) on the token contract.
       Scope: EIP-3009 token transfers on EVM chains; Lightning payments are not
-      covered by this receipt. Fixture: the signed receipt for the real
-      exhibit-3 settlement, with the request that produced it.
+      covered by this receipt.
 
   governance_attestation:
     canonical: governance_attestation
