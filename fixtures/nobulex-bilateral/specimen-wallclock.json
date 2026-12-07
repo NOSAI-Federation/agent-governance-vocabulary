@@ -8,19 +8,21 @@
   },
   "preimage": {
     "schema": "trustmere-bilateral-v1",
-    "purpose": "refund_settlement_acknowledgement",
-    "action_ref": "1c8ce2bdf7b74309000000000000000000000000000000000000000000000000",
-    "issued_at": 1796060728,
-    "party_a": "e105e0b028a79936a5399f1f6f94d23ab6ff5cd2c9e5d0db2554a7fd3f7db774",
-    "party_b": "a760bfc19e55b45a374aeb6fc021166312077febd2d0d86a18463c7068f14665",
+    "purpose": "covenant_binding",
+    "action_ref": "1c8ce2bdf7b74309b2c57158c25d2ef5a906eba9679e500236ce75b61c007f18",
+    "issued_at": 1796611740,
+    "party_a": "3f4267187c05bb86618b8e87c0b0f410b646488e3fb56213fd8bff4dbfae5a43",
+    "party_b": "769db606d71755dec18966be7ef13929963cf3c26dd37cd237ba643d14909129",
     "details": {
       "order": "ORD-1001",
       "amount_cents": 8000,
       "currency": "usd",
-      "emission": "wall-clock emission by trustmere.bilateral.make_bilateral_receipt"
+      "emission": "wall-clock emission by trustmere.bilateral.make_bilateral_receipt",
+      "acknowledges": "settlement of the ORD-1001 refund executed under the signed mandate",
+      "reissue": "v2: full action_ref digest; deterministic test keys, seeds sha256('trustmere-bilateral-test-party-a-v2') and sha256('trustmere-bilateral-test-party-b-v2')"
     }
   },
-  "preimage_hash": "973236b8211f188cb30d60314ac65500a296604ac866b4030aa17d93ce4db1f3",
-  "signature_a": "3da70435af25cb9a5903e7b5dc5451f8eb2a6331f72d24e2cd8ed55938ad451216dbb8640109ec6da229c401e51d377c546ff5a8f164c1974fa3c042601a4909",
-  "signature_b": "94d96b293d983a947c9e644a0783646074bba1c5da83240655b1b5094f9e3ba502964765cc54f6e21d37ae27af520bf3c6ed8571e87fd04cf6a0ca7b9cb14b0b"
+  "preimage_hash": "e4e36b88de7d38daf9b1ab94fce07d00d5d5af8db1833eab38ad5852ee00872f",
+  "signature_a": "e43201151cc4ae64ca408ee345e914ec9b97384f94aacd4db9801205bbedeaace1d52a2a04d406a00888c7727e582b8c0b7b88d503c3d6d43c67317c16fc2a0d",
+  "signature_b": "8a2a4d35aef57fda72747722b275c7d5a352ef2d5915f7faa84230be1177f1ae9f64a2698cc625d937c98978e3b7001fae89f485e2edef0dc81d747fe3467f00"
 }
