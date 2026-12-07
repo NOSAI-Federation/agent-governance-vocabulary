@@ -111,10 +111,9 @@ signal_types:
     notes: "Day 79 audit (2026-05-05): Maiat removed from issuers_in_production. PR #3 (issuer attribution swap) referenced Maiat in passing but no direct engagement, no crosswalk file, no issues or PRs filed by them. Status downgraded to proposed per CONTRIBUTING.md 2-implementation threshold."
 
   settlement_witness:
-    status: reserved
-    review_by: "2026-12-08"
-    review_exception: "Temporary exception, issue #284: review_by moved from 2026-11-23 to 2026-12-08 so validation passes while the review of this entry is open. This is not a re-date on fresh evidence and not a decision to keep the term."
-    promotion_trigger: 'Leaving reserved requires one production implementation whose emitted artifact attests a settlement event under this definition, with a published fixture or conformance vector a third party can check. Canonical further requires a second independent implementation meeting the CONTRIBUTING criteria.'
+    status: proposed
+    review_by: "2027-03-08"
+    promotion_trigger: 'A second independent implementation meeting the CONTRIBUTING criteria: independent maintainership, independent codebase, compatible emitted artifact, and a published fixture or conformance vector.'
     definition: >
       Signed post-execution attestation that a settlement (a payment or value
       exchange for a delivered resource or task) occurred and was verified
@@ -129,8 +128,15 @@ signal_types:
       invariant_survival: post_action
       replay_class: full_replay
       governed_action_class: compose
-    issuers_in_production: []
+    issuers_in_production: ["invinoveritas"]
     notes: |
+      Proposed 2026-12-07 on one production implementation: invinoveritas
+      (crosswalk/invinoveritas.yaml, settlement_witness, evidence: emitted).
+      Its fixture is a signed receipt for a real purchase from an outside x402
+      seller: settlement verified against the bound terms (amount, payee),
+      terms_hash and output_hash set, job_state paid_output_recorded, governing
+      verdict carried. Checkable offline by the fixture's check.py and graded in
+      third-party CI (TSUNAGI corpus x402-delivered-resource-v0).
       No issuer in production as of 2026-11-27. SAR was listed from
       2026-06-23 until its maintainer recommended recalibrating its mapping
       to false_analog (issue #284): SettlementWitness receipts attest the
