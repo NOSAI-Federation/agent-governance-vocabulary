@@ -4,14 +4,14 @@
 
 [@aeoess](https://github.com/aeoess) (Tymofii Pidlisnyi, Agent Passport System) is the only owner of the NOSAI-Federation organization and of this repository. Adding a second owner goes through the process below.
 
-## Proposed maintainers
+## Maintainers
 
-These accounts are proposed for GitHub's Maintain role on this repository. None holds it yet. Each scope is a commitment the maintainer made in public, and GitHub does not enforce it.
+These accounts hold GitHub's Maintain role on this repository, granted on 2026-12-07 after the review in [#281](https://github.com/NOSAI-Federation/agent-governance-vocabulary/pull/281). Each scope is a commitment the maintainer made in public, and GitHub does not enforce it.
 
 | Account | Project | Scope | Time | Agreed | Status |
 |---|---|---|---|---|---|
-| [@Poke-nushi](https://github.com/Poke-nushi) | VATE | VATE descriptions and examples, including a worked example when a project asks how its systems connect, which another participant can check from the original records. Reviews of changes to VATE's own entries. | Asynchronous, as updates come up | [#244](https://github.com/NOSAI-Federation/agent-governance-vocabulary/issues/244#issuecomment-7055850249), [confirmed](https://github.com/NOSAI-Federation/agent-governance-vocabulary/issues/244#issuecomment-7071290894) | Pending review |
-| [@darklordVirtual](https://github.com/darklordVirtual) | REMORA | REMORA entries, documentation and occasional pull request reviews, starting with a small scope | Asynchronous, based on availability | [#244](https://github.com/NOSAI-Federation/agent-governance-vocabulary/issues/244#issuecomment-7062099455), [confirmed](https://github.com/NOSAI-Federation/agent-governance-vocabulary/pull/281#issuecomment-7116991575) | Pending review |
+| [@Poke-nushi](https://github.com/Poke-nushi) | VATE | VATE descriptions and examples, including a worked example when a project asks how its systems connect, which another participant can check from the original records. Reviews of changes to VATE's own entries. | Asynchronous, as updates come up | [#244](https://github.com/NOSAI-Federation/agent-governance-vocabulary/issues/244#issuecomment-7055850249), [confirmed](https://github.com/NOSAI-Federation/agent-governance-vocabulary/issues/244#issuecomment-7071290894) | Active since 2026-12-07 |
+| [@darklordVirtual](https://github.com/darklordVirtual) | REMORA | REMORA entries, documentation and occasional pull request reviews, starting with a small scope | Asynchronous, based on availability | [#244](https://github.com/NOSAI-Federation/agent-governance-vocabulary/issues/244#issuecomment-7062099455), [confirmed](https://github.com/NOSAI-Federation/agent-governance-vocabulary/pull/281#issuecomment-7116991575) | Active since 2026-12-07 |
 
 A maintainer reviews changes to their own project's entries. Changes to files that more than one project relies on are coordinated on the pull request concerned and follow [SHARED-DECISIONS.md](./SHARED-DECISIONS.md).
 
@@ -23,7 +23,7 @@ A maintainer reviews changes to their own project's entries. Changes to files th
 
 Maintain permits code and workflow changes, merging under the repository's rules, and some settings changes, including Pages configuration. It does not grant organization ownership or control over repository access, branch protection, deletion or transfer. The exact permissions are in [GitHub's role table](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization).
 
-Changes to `.github/`, `scripts/`, `package.json`, `package-lock.json` and this file are assigned to the owner for review in [CODEOWNERS](./.github/CODEOWNERS). Those paths hold the workflows, the code CI runs, its dependencies and the access list. A repository rule that requires that review and blocks direct pushes to `main` will be enabled and tested before any Maintain role is granted.
+Changes to `.github/`, `scripts/`, `package.json`, `package-lock.json` and this file are assigned to the owner for review in [CODEOWNERS](./.github/CODEOWNERS). Those paths hold the workflows, the code CI runs, its dependencies and the access list. A repository rule requires that review and blocks direct pushes to `main`. It was enabled and tested on 2026-12-07, before either Maintain role was granted.
 
 ## Changing access
 
