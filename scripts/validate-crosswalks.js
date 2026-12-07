@@ -1192,3 +1192,4 @@ if (errors.length > 0) {
 console.log('')
 console.log(`PASS: 0 errors, ${warnings.length} warning(s) across ${files.length + fixtureFiles.length} file(s)`)
 process.exit(0)
+// ruleset test
