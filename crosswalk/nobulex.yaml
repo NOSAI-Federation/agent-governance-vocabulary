@@ -206,12 +206,19 @@ signal_types:
       strings carried in the specimen details), so any third party can
       re-derive the private keys and confirm the signatures. Verification requires only the two public keys embedded in the
       preimage: recompute SHA-256 over JCS(preimage), compare preimage_hash,
-      verify each signature over the same bytes. Negative vectors (tampered
-      purpose, single signature, substituted key) are published alongside the
-      specimen in fixtures/nobulex-bilateral/negative-vectors.json. Generation
+      verify each signature over the same bytes. Six negative vectors (tampered
+      purpose, tampered amount, tampered action_ref, forged party_b
+      signature, single-party-only, stale preimage_hash) are published
+      alongside the specimen in fixtures/nobulex-bilateral/negative-vectors.json,
+      each mutating exactly one thing and each recording the reason it fails. Generation
       path: trustmere.bilateral.make_bilateral_receipt (Trustmere continues the
       nobulex receipt work; independent verification of this specimen's
-      signatures and hash recorded in issue #300).
+      signatures and hash recorded in issue #300). Evidence class: this
+      specimen is a deterministically reproducible TEST FIXTURE, not an
+      artifact captured from operational emission. It demonstrates the
+      shape and its verification, and does not by itself establish the
+      operational-emission criterion for reinstating the bilateral_receipt
+      term.
 
 verification_pattern:
   name: "Proof-of-Behavior Handshake"
