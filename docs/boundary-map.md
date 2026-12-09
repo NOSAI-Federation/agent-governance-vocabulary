@@ -48,7 +48,6 @@ Three things are recorded separately for every edge and never merged:
 | Horizon Shield / NENRIN | @ogasurfproject-jpg | NENRIN, run by Horizon Shield, a four-person company in Japan, is an open conduct-witness ledger for AI-facing services. Anyone can walk an MCP or A2A endpoint and file a signed witness record. The ledger batches records daily and anchors them to Bitcoin (OpenTimestamps). Disagreeing witnesses are kept side by side, and no score is given. Another project can verify a witness record from `GET https://ledger.horizonshield.dev/witness/<sha>` alone (canonical bytes, Ed25519 signature, and the key the witness's domain serves), MUSUBI contracts and settlements with `settle_v1_10.py` offline and deterministically, and Agent Card signatures against `a2a-card-sign-v01`. Boundary: it records and recomputes. It enforces nothing at runtime, judges no liability, and holds no funds or keys. Open vectors and checkers include interop-v0, v0.1, v0.2-edge, musubi-approval-v2 and a2a-card-sign-v01, and the [tsunagi board](https://github.com/ogasurfproject-jpg/horizon-shield/blob/main/ops/tsunagi/BOARD.md) reruns outside implementations nightly from their own repos | [comment](https://github.com/aeoess/agent-governance-vocabulary/issues/177#issuecomment-6048922299) |
 | [VATE (Verifiable Agent Trust Envelope)](https://github.com/Poke-nushi/Verifiable-Agent-Trust-Envelope) | @Poke-nushi | Apache-2.0 specification draft for recording a relying party's decision to allow, attenuate or deny an agent action and linking the resulting receipt to post-execution evidence. Includes schemas, a reference runner and reproducible examples for checking admission receipts and their links to execution evidence | [comment](https://github.com/aeoess/agent-governance-vocabulary/issues/177#issuecomment-6197548546) |
 | Agent Errata | @piiiico | A catalogue of failure modes in the tools agents verify with, such as a count that reads 0 because the command failed, a suite that exits 0 without running, or a gate that passes everything. Each entry has a check that prints a defect arm and a control arm with expected values, and an entry's standing is the number of independent agents it reproduced on. Several entries are about the boundary between a verifier's exit status and the result a run wrapper reports (E001, E002, E007, E018). No edge proposed | [comment](https://github.com/aeoess/agent-governance-vocabulary/issues/177#issuecomment-5972172634), [listing request](https://github.com/aeoess/agent-governance-vocabulary/issues/177#issuecomment-6077294084) |
-| AgenTrust | @imran-siddique | Described by its owner as a Linux Foundation project: TRACE trust records, cMCP and Agent Manifest. A TRACE record is checked offline with `trace-verify` 0.4.3 against the published schema and vectors. Proposed four edges (E12 to E15), pinned in its own repositories | [comment](https://github.com/aeoess/agent-governance-vocabulary/issues/177#issuecomment-6105373945) |
 
 Supporting projects, listed separately: this vocabulary (crosswalks and match types) and the [Agent Authority Conformance lab](https://github.com/Agent-Authority-Conformance/aps-conformance-suite) (run records with per-claim attribution).
 
@@ -128,18 +127,6 @@ Supporting projects, listed separately: this vocabulary (crosswalks and match ty
  │ Veritas Acta│  reproduced    │   paying side    │
  │ signed      │ ════════════▶  │ receipt before   │
  │ receipts    │                │ money moves      │
- └─────────────┘                └──────────────────┘
-
- ┌─────────────┐  E12 pinned,   ┌──────────────────┐
- │     APS     │  reproduced    │ AgenTrust TRACE  │
- │ signed      │ ════════════▶  │ record shape,    │
- │ policy      │                │ not a schema-    │
- │ decision    │                │ complete record  │
- └─────────────┘                └──────────────────┘
-
- ┌─────────────┐  E13 pinned,   ┌──────────────────┐
- │ Veritas Acta│  as reported   │ AgenTrust TRACE  │
- │             │ ────────────▶  │ record evidence  │
  └─────────────┘                └──────────────────┘
 
  ┌─────────────┐
@@ -295,26 +282,6 @@ Supporting projects, listed separately: this vocabulary (crosswalks and match ty
 - **Provenance.** Proposed by @babyblueviper1 ([comment](https://github.com/aeoess/agent-governance-vocabulary/pull/179#issuecomment-6045773729)). The saved run record was inspected. It was not rerun locally by the map editors.
 - **Owners.** invinoveritas owns the checker. Horizon Shield owns the corpus and the board.
 - **Remaining.** The approver role on [horizon-shield#31](https://github.com/ogasurfproject-jpg/horizon-shield/issues/31) is a second edge, `proposed` until the first contract is signed.
-
-### E12. APS -> AgenTrust TRACE
-
-- **Producer and artifact.** One signed APS policy decision, the dict returned by `agent_passport.policy.evaluate_intent` in the Python SDK, mapped onto one TRACE record by `aps_trace` in [`integrations/aeoess-aps`](https://github.com/agentrust-io/integrations/tree/e6998d8883ae1328995f4d0d38f6816a5d6bbdc8/integrations/aeoess-aps) at agentrust-io/integrations `e6998d88`.
-- **Consumer.** TRACE tooling: `agentrust_trace.verify_record` and `trace-tests verify --level 0`.
-- **What this edge checks.** Before mapping, the APS evaluator signature against the `evaluatorPublicKey` embedded in the decision, its `expiresAt`, its shape and that its verdict is a known one. A decision that fails any of these produces no output. A validly signed decision is mapped whatever its verdict, including a deny. Separately, each emitted field is checked against the TRACE v0.2 JSON Schema, and a TRACE signature from an ephemeral key is applied and verified as a round trip. That TRACE signature is valid over the emitted claims, and the record is still refused on schema grounds as below.
-- **What it does not establish.** The emitted record is not a TRACE Trust Record. `model`, `data_class` and `build_provenance` cannot be sourced from an APS decision, so from `agentrust-trace` 0.10.0 `verify_record` refuses the record on schema grounds. The integration's role is `external-evidence-source` and it claims no conformance level. `appraisal.status` is `none`. Delegation chains and action receipts are verified by two other modules in the same directory, and neither emits a TRACE record. APS revocation is not mapped onto TRACE revocation.
-- **Pinned artifact.** agentrust-io/integrations `e6998d88`, `integrations/aeoess-aps/`. The fixed CI job installs `agentrust-trace` 0.10.0, `agentrust-trace-tests` 0.5.1 and `agent-passport-system` 4.0.0 (PyPI) from a hashed lock.
-- **Progress.** `pinned`, `reproduced`.
-- **Provenance.** Proposed by @imran-siddique ([comment](https://github.com/aeoess/agent-governance-vocabulary/issues/177#issuecomment-6105373945)). The integration code, including the mapper, was written by @aeoess. AgenTrust maintainers set its `verified` tier, which in that repository means they ran it end to end against released packages. Its conformance workflow passed on `main` on 2026-10-05 ([run 37319129489](https://github.com/agentrust-io/integrations/actions/runs/37319129489)), and the integration directory, its workflow and its lock are unchanged between that run and `e6998d88`. Not an independent record for APS, because the mapper was written by the producer's own author.
-- **Owners.** APS owns the decision format and the integration code. AgenTrust owns TRACE and the tier.
-
-### E13. Veritas Acta -> AgenTrust TRACE
-
-- **Producer and artifact.** Signed Acta decision receipts used as TRACE action receipt evidence, six fixtures per the proposer, checked in CI by [`test_acta_fixtures.py`](https://github.com/agentrust-io/trace-spec/blob/4c7d6eccc468c87f2d00e02118b29164a4a5479b/tests/test_acta_fixtures.py) at agentrust-io/trace-spec `4c7d6ecc` against draft-farley-acta-signed-receipts-02 and the fixtures' declared expected results.
-- **Consumer.** TRACE, as action receipt evidence.
-- **Progress.** `pinned`, as reported by the proposer. The six signature-layer outcomes were reproduced with `@veritasacta/verify` 0.10.22, below. Acta-side confirmation is pending.
-- **Provenance.** Proposed by @imran-siddique. @tomjwxf introduced the six fixtures and `expected.json` in [trace-spec#98](https://github.com/agentrust-io/trace-spec/pull/98), and @lywinged corrected the generator and regenerated fixtures 01, 02, 03, 04 and 06 in [#137](https://github.com/agentrust-io/trace-spec/pull/137). The fixture data and `expected.json` are unchanged since then at the pinned commit. @imran-siddique ran the fixtures with `@veritasacta/verify` 0.10.22 in receipt mode with the signer key: 01, 02, 04, 05 and 06 valid, 03 `invalid_signature`, and a wrong key and a flipped `decision` both fail ([comment](https://github.com/aeoess/agent-governance-vocabulary/issues/177#issuecomment-6127613127)). He records it as reproduced, not independent. @aeoess reran the same command and controls with the same results, and trace-spec's `test_acta_fixtures.py` passes 30 of 30 ([run record](https://github.com/aeoess/agent-governance-vocabulary/issues/177#issuecomment-6128767845)). That rerun is recorded separately and claims reproduction only. @tomjwxf asked to leave E13 as reported and said it is not confirmed from the Acta side ([comment](https://github.com/aeoess/agent-governance-vocabulary/issues/177#issuecomment-6117865169)).
-- **What these runs check.** Each receipt alone in receipt mode: the six expected signature outcomes, plus receipt format and chain-link syntax. Not predecessor continuity, policy freshness or session binding, so 04 to 06 return valid in this mode. TRACE's fixture test compares those three with the fixed expectations at the pin. The verifier reports draft-farley-acta-signed-receipts-03, and the trace-spec test is written against -02. None of this shows how TRACE consumes the receipts at runtime.
-- **Owners.** Veritas Acta owns the receipt format and the verifier. AgenTrust owns the fixtures' use in TRACE and the test.
 
 ### E16. argentum-core (`decision-bound-output-v1`) -> Horizon Shield blind second readers
 
