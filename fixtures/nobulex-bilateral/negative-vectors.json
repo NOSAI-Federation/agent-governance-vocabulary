@@ -4,9 +4,9 @@
     "normative_status": "non_normative",
     "source_crosswalk": "crosswalk/nobulex.yaml",
     "calibration_owner": "Arian Gogani (Nobulex implementer, crosswalk/nobulex.yaml maintainer)",
-    "evidence_basis": "Negative conformance vectors derived from the positive specimen by single-field mutation (purpose stripped, signature forged, preimage altered); each must fail verification. Published so a third party can independently check the bilateral_receipt row; non-normative for any external specification."
+    "evidence_basis": "Six negative conformance vectors derived from the positive specimen, each mutating exactly one thing: tampered purpose, tampered amount, tampered action_ref, forged party_b signature, single-party-only, stale preimage_hash. Each must fail verification, and each records the reason it fails. Published so a third party can independently check the bilateral_receipt row; non-normative for any external specification."
   },
-  "positive_specimen": "trustmere_bilateral_specimen_wallclock.json",
+  "positive_specimen": "specimen-wallclock.json",
   "note": "each vector mutates exactly one thing in the v2 specimen; all must FAIL verification",
   "negative_vectors": [
     {
