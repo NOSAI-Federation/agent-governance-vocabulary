@@ -37,6 +37,6 @@
   },
   "homepage": "https://github.com/NOSAI-Federation/agent-governance-vocabulary#readme",
   "devDependencies": {
-    "js-yaml": "^5.5.0"
+    "js-yaml": "^5.5.1"
   }
 }
