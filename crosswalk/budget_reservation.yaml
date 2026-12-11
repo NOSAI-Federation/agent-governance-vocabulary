@@ -31,6 +31,7 @@ crosswalk_type: domain_incubation
 verified_at:
   goodmeta: 2026-12-11
   cycles: 2026-12-11
+  spendguard: 2026-12-11
 status: INCUBATING
 
 # Re-verification 2026-12-11 (replaces the 2026-09-11 dates, which reached the
@@ -52,9 +53,19 @@ status: INCUBATING
 #             ReservationController: POST /v1/reservations, GET /{id},
 #             POST /{id}/commit, POST /{id}/release; BalanceController
 #             GET /v1/balances.
-# No mapping changed, so no verb status changes. The SpendGuard pins in
-# cap_vocabulary and reservation_lifecycle were not re-verified here; they are
-# not part of verified_at, and redirect.review_by (2026-09-11) stays as recorded.
+#   spendguard  m24927605/agentic-spendguard@5b0ba2ff159d944eada0695ff661929d24c7c57a
+#             docs/contract-dsl-spec-v1alpha1.md section 11 is byte-identical to
+#             the cap_vocabulary pin 8519814: mutation_kinds [model_alias,
+#             max_output_tokens, reasoning_effort, temperature].
+#             docs/specs/agent-spend-protocol/draft-01.md section 3.3 still
+#             defines the grace-split lifecycle (expired-in-grace,
+#             expired-beyond-grace, quarantine on overage) with a published
+#             grace window that SHOULD be 5 minutes or less.
+# Cycles Caps at a596d205 (cycles-protocol-v0.yaml line 1100) carries the same
+# five narrow members as the 62146e1 pin; no redirect-class cap was added.
+# No mapping changed, so no verb, family or profile status changes. SpendGuard
+# was mapped here before but missing from verified_at; it is added so the map
+# names every system the file maps (CONTRIBUTING Gate 3).
 
 upstream_references:
   - https://github.com/agentic-commerce-protocol/agentic-commerce-protocol/issues/231
@@ -216,7 +227,7 @@ cap_vocabulary:
       axis_status: incubating
       single_implementer: true
       founds_when: a second independent implementer emits a target-substituting (redirect-class) cap
-      review_by: 2026-09-11   # re-verify by the file's domain_incubation sunset
+      review_by: 2027-03-11   # re-verified 2026-12-11: still one implementer (SpendGuard model_alias), no Cycles redirect cap; re-verify by the file's next sunset
       members:
         - cap: model_alias
           implementer: SpendGuard
