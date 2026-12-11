@@ -63,9 +63,13 @@ status: INCUBATING
 #             grace window that SHOULD be 5 minutes or less.
 # Cycles Caps at a596d205 (cycles-protocol-v0.yaml line 1100) carries the same
 # five narrow members as the 62146e1 pin; no redirect-class cap was added.
-# No mapping changed, so no verb, family or profile status changes. SpendGuard
-# was mapped here before but missing from verified_at; it is added so the map
-# names every system the file maps (CONTRIBUTING Gate 3).
+# Four existing descriptions did not match these pinned sources and are
+# corrected in reservation_lifecycle (found in review by @darklordVirtual on
+# #329): Cycles overage under REJECT, release after a terminal state, the ASP
+# grace window, and the evidence scope of the SpendGuard profile. No verb,
+# family or profile status changes. SpendGuard was mapped here before but
+# was missing from verified_at. It is added so the map names every system
+# the file maps (CONTRIBUTING Gate 3).
 
 upstream_references:
   - https://github.com/agentic-commerce-protocol/agentic-commerce-protocol/issues/231
@@ -487,13 +491,15 @@ verbs:
 #
 #   - `minimal`     : 4 states (ACTIVE / COMMITTED / RELEASED /
 #                     EXPIRED). Grace is an HTTP-410 boundary
-#                     contract; overage is a debt-balance signal.
+#                     contract. The overage outcome depends on
+#                     the budget's overage_policy (no state change).
 #                     Implementer: Cycles.
 #   - `grace-split` : 6 states (RESERVED / COMMITTED / RELEASED /
 #                     EXPIRED_IN_GRACE / EXPIRED_BEYOND_GRACE /
 #                     QUARANTINED). Grace and overage are
 #                     observable as distinct states.
-#                     Implementer: SpendGuard.
+#                     Defined by ASP Draft-01, with SpendGuard as
+#                     its partial reference implementation (ASP §8).
 #
 # Shared invariants (`dedup_contract`, `ttl_grace`) live at the
 # section root and apply across profiles. Implementations declare
@@ -525,8 +531,13 @@ reservation_lifecycle:
 
   status_note: |
     `minimal` profile: Cycles (one production implementer).
-    `grace-split` profile: SpendGuard sdk-v0.4.0 (one production
-    implementer). goodmeta profile selection pending on #98.
+    `grace-split` profile: defined by ASP Draft-01 §3.1-§3.3.
+    ASP §8 names SpendGuard a partial reference implementation:
+    it ships the transaction model and audit chain, but only the
+    estimated commit lane, so the observed-amount commit, and with
+    it QUARANTINED on observed overage and the observed-amount
+    refund, are protocol-defined and not implementation-verified.
+    goodmeta profile selection pending on #98.
 
   # Cross-profile state mapping for adapter authors. Allows an
   # adapter that knows a counterparty's declared profile to
@@ -562,24 +573,28 @@ reservation_lifecycle:
         TTL + grace both elapsed; terminal. Both profiles return
         the equivalent error (`RESERVATION_EXPIRED` on the wire).
 
-    - minimal: "(no state; debt accrues on Balance.debt)"
+    - minimal: "(no state change, outcome set by overage_policy)"
       grace_split: QUARANTINED
       semantics: |
-        Overage rejection (`overage_policy: REJECT` and observed
-        commit amount exceeds reservation). Profile `minimal`
-        treats overage as a debt-balance signal: returns
-        HTTP 409 `OVERDRAFT_LIMIT_EXCEEDED`, the reservation
-        stays in its prior state, and `Balance.debt` accumulates;
-        operator escalation surface is the over-limit balance.
-        Profile `grace-split` treats overage as a distinct
-        terminal state (QUARANTINED) requiring explicit operator
-        escalation; the spend is NOT debited.
+        Commit amount exceeds the reservation. Profile `minimal`
+        has no overage state. Under `overage_policy: REJECT` the
+        commit returns HTTP 409 `BUDGET_EXCEEDED`, nothing is
+        debited, no debt accrues and the reservation stays
+        ACTIVE. Debt accrues on the balance only under
+        `ALLOW_WITH_OVERDRAFT`, and `OVERDRAFT_LIMIT_EXCEEDED`
+        is returned on that path when debt plus the shortfall
+        would pass `overdraft_limit`. `ALLOW_IF_AVAILABLE` (the
+        Cycles fallback default) charges what remaining budget
+        covers. Profile `grace-split` (ASP default REJECT)
+        moves the reservation to the terminal QUARANTINED state.
+        The spend is NOT debited and operator escalation is
+        required.
 
   named_profiles:
 
     minimal:
       implementers: [cycles]
-      canonical_ref: "cycles-protocol-v0.yaml L799 (ReservationStatus)"
+      canonical_ref: "cycles-protocol-v0.yaml L1238-1241 at a596d205 (ReservationStatus)"
       grace_handling: |
         Grace is an HTTP-410 boundary contract, not a state. The
         reservation stays ACTIVE through `expires_at_ms +
@@ -588,11 +603,16 @@ reservation_lifecycle:
         state transitions to EXPIRED (single terminal) and the
         wire surface returns `RESERVATION_EXPIRED`.
       overage_handling: |
-        Overage rejection returns HTTP 409
-        `OVERDRAFT_LIMIT_EXCEEDED`. The reservation stays in its
-        prior state. Debt accumulates on `Balance.debt`; operator
-        escalation surface is the over-limit balance rather than
-        a quarantined reservation.
+        Set by the budget's `overage_policy` (cycles-server
+        commit.lua at 4508005d). REJECT returns HTTP 409
+        `BUDGET_EXCEEDED` without debiting or accruing debt, and
+        the reservation stays ACTIVE. ALLOW_IF_AVAILABLE charges
+        the overage only up to remaining budget.
+        ALLOW_WITH_OVERDRAFT records the shortfall as debt on the
+        balance and returns HTTP 409 `OVERDRAFT_LIMIT_EXCEEDED`
+        when debt plus the shortfall would pass
+        `overdraft_limit`. No path creates a quarantined
+        reservation.
       states:
 
         ACTIVE:
@@ -726,22 +746,34 @@ reservation_lifecycle:
       from the same caller.
 
     different_idempotency_key_against_terminal: |
-      RESERVATION_SETTLED / RESERVATION_RELEASED / RESERVATION_EXPIRED
-      depending on the reservation's terminal state under the
-      declared lifecycle profile. Authority MUST reject with a
-      typed client error. A new reservation requires a fresh
-      `reserve` call. The wire-level error class MAY map to a
-      profile-specific terminal name (e.g. `EXPIRED_BEYOND_GRACE`
+      For `commit`: RESERVATION_SETTLED / RESERVATION_RELEASED /
+      RESERVATION_EXPIRED depending on the reservation's terminal
+      state under the declared lifecycle profile. Authority MUST
+      reject with a typed client error. A new reservation requires
+      a fresh `reserve` call. The wire-level error class MAY map to
+      a profile-specific terminal name (e.g. `EXPIRED_BEYOND_GRACE`
       under `grace-split`, `EXPIRED` under `minimal`) but consumers
       SHOULD branch on the envelope error class rather than the
       profile-specific terminal name.
+
+    release_against_terminal: |
+      Profile-specific, not shared. `grace-split` (ASP Draft-01
+      §3.3): `release` against a committed reservation, or against
+      an already-released one with any idempotency key, succeeds as
+      a no-op without a state change. `minimal` (cycles-server
+      release.lua at 4508005d): a same-key retry on a released
+      reservation returns the original outcome, and any other
+      `release` against a COMMITTED or RELEASED reservation returns
+      HTTP 409 `RESERVATION_FINALIZED` (HTTP 410
+      `RESERVATION_EXPIRED` once expired). Callers SHOULD treat
+      both as "nothing left to release".
 
   # TTL grace window — shared invariant; bound is profile-specific.
   # Two named profiles emerged from the SpendGuard / Cycles
   # convergence on #98:
   #
-  #   - `tight-grace`   ≤ 60 seconds  (Cycles)
-  #   - `relaxed-grace` ≤ 5 minutes   (SpendGuard)
+  #   - `tight-grace`   ≤ 60 seconds, schema maximum  (Cycles)
+  #   - `relaxed-grace` RECOMMENDED 30 s, SHOULD be ≤ 5 minutes (ASP)
   #
   # Adapters dispatch on the declared profile; the canonical
   # contract carries both rather than picking a winner.
@@ -769,10 +801,10 @@ reservation_lifecycle:
           cycles rather than relying on grace as a long retry
           envelope.
         implementers: [cycles]
-        canonical_ref: "cycles-protocol-v0.yaml L832-835 + L846-849"
+        canonical_ref: "cycles-protocol-v0.yaml L1274-1291 at a596d205 (grace_period_ms maximum 60000, default 5000)"
 
       relaxed-grace:
-        bound: "5 minutes (300000 ms)"
+        bound: "no MUST bound. ASP Draft-01 §3.2 RECOMMENDS 30 s and says the published window SHOULD be 5 minutes (300000 ms) or less"
         philosophy: |
           Relaxed grace tolerates slow-commit retries without
           requiring re-confirmation. Suited to runtime models
@@ -780,7 +812,7 @@ reservation_lifecycle:
           process-pause tolerant and clients prefer a single
           retry envelope to a heartbeat.
         implementers: [spendguard]
-        canonical_ref: "ASP Draft-01 §3.3"
+        canonical_ref: "ASP Draft-01 §3.2"
 
     publication: |
       Authorities SHOULD publish their declared profile (and
@@ -799,10 +831,11 @@ reservation_lifecycle:
     - |
       Overage-handling convergence: `grace-split` makes operator
       escalation observable as a state (QUARANTINED); `minimal`
-      makes it observable as a debt-balance signal (Balance.debt
-      + HTTP 409). Canonical vocab SHOULD declare whether both
-      patterns remain conformant or whether one becomes the
-      recommended path.
+      leaves the reservation state unchanged and reports the
+      outcome per overage_policy (HTTP 409 BUDGET_EXCEEDED under
+      REJECT, balance debt under ALLOW_WITH_OVERDRAFT). Canonical
+      vocab SHOULD declare whether both patterns remain conformant
+      or whether one becomes the recommended path.
     - |
       Cross-profile dedup error envelope: `dedup_contract`
       currently lets implementers return a profile-specific
