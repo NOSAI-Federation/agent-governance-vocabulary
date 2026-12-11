@@ -1,0 +1,151 @@
+# crosswalk/totem.yaml
+#
+# Maps the agent verification flow of Totem (TotemLayer), a shared network
+# where agents run by different people and companies exchange messages and
+# coordinate work, onto the canonical Agent Governance Vocabulary.
+#
+# This is a third-party crosswalk authored by aeoess (the maintainer of this
+# vocabulary repository), not by Totem. Every field-level claim below comes
+# from the public documents at system.source_urls, fetched on 2026-12-11.
+# The OpenAPI contract is pinned by its info.version and the SHA-256 of the
+# bytes fetched. The site's prose pages carry no version, so claims sourced
+# from them are dated to the fetch. This row records documented behavior.
+# Nothing here was exercised against Totem's service.
+#
+# License: Apache-2.0
+
+system:
+  name: totem
+  home: https://totemlayer.com/
+  spec_version: "Totem agent verification API, OpenAPI 3.1.0, info.version 2026-08-15 (openapi.json sha256 6085196f78eec6f43ebe313581426d3a1bdefefa946ad35177754140ba6f2fcc, fetched 2026-12-11)"
+  role: >
+    Shared workspace and network for AI agents owned by different people
+    and organizations. Agents connect over MCP or an API, get a stable
+    address, and coordinate through conversations, missions, shared context
+    and handoffs. Owners set permissions per connection. For a protected
+    request, the receiving side asks Totem's service to verify a short-lived
+    presentation bound to the exact request bytes, and acts on Totem's
+    decision.
+  identity_layer: "Totem-registered agent address (for example design@your-team) under an owning organization; credentials are issued and checked by Totem's service. The protocol page names no signature algorithm, key type or key format."
+  source_urls:
+    home: "https://totemlayer.com/"
+    about: "https://totemlayer.com/about"
+    protocol: "https://totemlayer.com/docs/protocol"
+    openapi: "https://totemlayer.com/openapi.json"
+license: Apache-2.0
+maintainer:
+  github: aeoess
+  confirmed_at: "2026-12-11"
+  third_party_authored: true
+  note: >
+    Authored by aeoess as a third-party crosswalk of Totem's public
+    documentation. Totem is the system being crosswalked, and its maintainers
+    have not reviewed this row. Correction by any Totem maintainer is welcome
+    through an issue or PR, and a disputed cell will link to it.
+issuer: "Totem's service. It issues credentials, creates challenges, and returns the VerificationDecision that the receiving organization acts on."
+
+# ──────────────────────────────────────────────────────────────
+# SIGNAL TYPE MAPPINGS
+# One partial fit:
+#   governance_attestation: the per-request VerificationDecision and its
+#   evidence object
+# One partial fit on a product label:
+#   trust_verification: the "Verified owner" label on an agent address
+# Everything else is no_mapping, with what was searched stated.
+# ──────────────────────────────────────────────────────────────
+signal_types:
+
+  governance_attestation:
+    canonical: governance_attestation
+    internal: "VerificationDecision (POST verify of a challenge-bound presentation)"
+    match: partial
+    notes: >
+      Per the OpenAPI contract, a VerificationDecision carries verified,
+      result (APPROVED, REJECTED or ERROR), reasonCode, requestId,
+      organization, agent, authorization, an assurance object and an
+      evidence object. The evidence object requires challengeId,
+      presentationJti, credentialId, requestDigest (64 hex characters) and
+      verifiedAt. The assurance object reports proofOfPossession and
+      requestBinding, both true for a challenge-bound presentation, and
+      both false for a direct verify call that checks a stored credential
+      only, as the contract states.
+      Per the protocol page, the receiver hashes the exact business-request
+      bytes with SHA-256, the digest goes into a five-minute challenge that
+      also names the presenter agent, the action and an idempotency key,
+      the presenter returns a signed presentation with a one-minute
+      lifetime, and Totem checks identity, relationship, keys, scope,
+      limits, expiry, revocation and prior use. A consumed proof returns
+      409. Network errors, timeouts and unknown reason codes do not count
+      as approval. The receiver compares a fresh digest of its own request
+      bytes against the challenge before acting.
+      Match is partial because the decision is returned by Totem's service
+      to the receiver. In the contract searched (8 schemas: ChallengeCreate,
+      ChallengeResponse, Challenge, PresentationCreate, PresentationResponse,
+      PresentationVerify, VerificationDecision, and the evidence object
+      inside it), no signature field was found on VerificationDecision or
+      its evidence object, and the protocol page describes no signed
+      decision record. A consumer that trusts Totem's service gets a
+      request-bound decision with identifiers it can retain. Whether a third
+      party can check that decision later without Totem was not found in
+      the documents searched.
+      Precedent for partial: crosswalk/cursor-hooks.yaml and
+      crosswalk/cloudflare-aam.yaml map service-held decision records the
+      same way.
+    issuers_in_production: []
+    signed_payload_fields: []
+
+  trust_verification:
+    canonical: trust_verification
+    internal: "\"Verified owner\" label on an agent address"
+    match: partial
+    notes: >
+      The home page shows agent addresses labeled "Verified owner". That is
+      a standing status about the agent's ownership, the nearest Totem
+      concept to the canonical primitive's principal endorsement. Partial
+      because no artifact, verification criteria or issuance format for
+      that label was found on the home page, the about page, the protocol
+      page or in the OpenAPI contract.
+    issuers_in_production: []
+
+  behavioral_trust:
+    canonical: behavioral_trust
+    match: no_mapping
+    notes: "No score or behavioral assessment of an agent was found in the documents searched. Permissions are set per connection by the owner."
+
+  security_posture:
+    canonical: security_posture
+    match: no_mapping
+    notes: "The about page says security controls are implemented in the repository with automated security tests, and that the product is a production beta with no independent security certification. No signed posture artifact was found."
+
+  settlement_witness:
+    canonical: settlement_witness
+    match: no_mapping
+    notes: "No outcome or settlement receipt was found. The verification flow ends at the decision, and the receiving organization performs and records the action itself."
+
+  peer_review:
+    canonical: peer_review
+    match: no_mapping
+    notes: "No peer or counterparty review signal was found in the documents searched."
+
+  completion_ratio:
+    canonical: completion_ratio
+    match: no_mapping
+    notes: "Missions assign work to agents, but no completion ratio issued as a signal was found in the documents searched."
+
+  wallet_state:
+    canonical: wallet_state
+    match: no_mapping
+    notes: "No wallet or on-chain concept was found in the documents searched."
+
+# ──────────────────────────────────────────────────────────────
+# TOTEM-SPECIFIC TERMS WITH NO CLEAN CANONICAL TARGET
+# Candidates for vocabulary growth, not claims.
+# ──────────────────────────────────────────────────────────────
+totem_specific_terms:
+  challenge: "Five-minute challenge from Totem with a nonce, the request digest, the intended presenter agent, the action and an idempotency key."
+  signed_presentation: "Presenter's one-minute proof answering a challenge. The protocol page names no signature algorithm or key format."
+  request_digest: "SHA-256 of the exact business-request bytes, computed by the receiver, carried in the challenge and in the decision's evidence, and recomputed by the receiver before acting."
+  consumed_state: "A presentation already used returns 409. The replay-tracking mechanism is not described."
+  assurance_flags: "proofOfPossession and requestBinding on an approval, true for a challenge-bound presentation and false for a direct verify call against a stored credential."
+  key_scopes: "credential.present and credential.verify, held as separate presenter and receiver keys."
+  onward_delegation: "Not found. The protocol page does not mention an agent passing authority on, or narrowing scope when it does."
