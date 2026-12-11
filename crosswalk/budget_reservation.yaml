@@ -29,9 +29,32 @@
 
 crosswalk_type: domain_incubation
 verified_at:
-  goodmeta: 2026-09-11
-  cycles: 2026-09-11
+  goodmeta: 2026-12-11
+  cycles: 2026-12-11
 status: INCUBATING
+
+# Re-verification 2026-12-11 (replaces the 2026-09-11 dates, which reached the
+# 90-day domain_incubation sunset on 2026-12-10). Each mapped cell was checked
+# against current upstream source, not only repository existence:
+#   goodmeta  goodmeta/agent-verifier@db4bfb1c536525348f62d934815d2bfe1af43fdf
+#             (@goodmeta/agent-verifier 0.8.1). src/client.ts is unchanged since
+#             the 2026-09-11 pin 18c48a26cc. verify / verifyById, settle
+#             (success=true), release, refund and getMandateState are present
+#             with the shapes recorded below. Scope unchanged: this is the
+#             shipped client contract against a hosted API, not an observation
+#             of backend behavior.
+#   cycles    runcycles/cycles-protocol@a596d2053f4d1c12b49b873f7d64d401818de99a
+#             cycles-protocol-v0.yaml: createReservation, commitReservation,
+#             releaseReservation, getReservation, getBalances; ReservationStatus
+#             [ACTIVE, COMMITTED, RELEASED, EXPIRED]; grace_period_ms maximum
+#             60000; Caps members as listed in cap_vocabulary; no refund verb.
+#             runcycles/cycles-server@4508005dde52723f2ad586b819dc6d08d680b435
+#             ReservationController: POST /v1/reservations, GET /{id},
+#             POST /{id}/commit, POST /{id}/release; BalanceController
+#             GET /v1/balances.
+# No mapping changed, so no verb status changes. The SpendGuard pins in
+# cap_vocabulary and reservation_lifecycle were not re-verified here; they are
+# not part of verified_at, and redirect.review_by (2026-09-11) stays as recorded.
 
 upstream_references:
   - https://github.com/agentic-commerce-protocol/agentic-commerce-protocol/issues/231
