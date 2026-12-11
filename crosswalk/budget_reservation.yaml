@@ -565,13 +565,22 @@ reservation_lifecycle:
         state transition; grace is enforced at the HTTP-410
         boundary). Profile `grace-split` splits this as a distinct
         state so observers can distinguish on-time commits from
-        grace commits at the audit-chain layer.
+        grace commits at the audit-chain layer. The capacity also
+        sits in different places during the window: `minimal`
+        keeps it held by the reservation, while `grace-split` has
+        already returned it to the budget at the TTL deadline
+        (ASP Draft-01 §3.2). See `ttl_grace.semantics` for the
+        events a receiver sees in each profile.
 
     - minimal: EXPIRED
       grace_split: EXPIRED_BEYOND_GRACE
       semantics: |
-        TTL + grace both elapsed; terminal. Both profiles return
-        the equivalent error (`RESERVATION_EXPIRED` on the wire).
+        TTL and grace both elapsed, terminal. A late `commit` is
+        rejected with `RESERVATION_EXPIRED` (HTTP 410) in
+        `minimal` and with `EXPIRED_BEYOND_GRACE` in
+        `grace-split`, where ASP Draft-01 §3.2 also has the
+        Authority emit `audit.reconciliation_gap` and leaves the
+        spend undebited.
 
     - minimal: "(no state change, outcome set by overage_policy)"
       grace_split: QUARANTINED
@@ -779,16 +788,38 @@ reservation_lifecycle:
   # contract carries both rather than picking a winner.
   ttl_grace:
     semantics: |
-      Window between TTL deadline and the terminal expiry state
-      during which a late `commit` is still honored. Observable
-      differently across the two `reservation_lifecycle`
-      profiles: `grace-split` exposes the window as the
-      EXPIRED_IN_GRACE state; `minimal` keeps the reservation
-      in ACTIVE through the window and enforces the boundary at
-      the HTTP-410 layer. In both cases the audit chain MUST
-      emit a boundary event when the TTL deadline elapses,
-      regardless of whether a late commit eventually arrives.
+      Window between the TTL deadline and the terminal expiry
+      state during which a late `commit` is still honored. The
+      two `reservation_lifecycle` profiles differ in where the
+      capacity sits during the window and in which events a
+      receiver sees.
 
+      `grace-split` (ASP Draft-01 §3.2): at the TTL deadline
+      the Authority emits `audit.ttl_expired`, the reservation
+      leaves the active state and its capacity returns to the
+      budget, which may grant it again. A commit within grace
+      is honored and debited, the budget may go transiently
+      over cap, and `audit.late_commit` is emitted. A commit
+      beyond grace is rejected with `EXPIRED_BEYOND_GRACE`, the
+      spend is not debited and `audit.reconciliation_gap` is
+      emitted for out-of-band accounting.
+
+      `minimal` (Cycles at 4508005d): the reservation stays
+      ACTIVE and keeps its capacity until `expires_at_ms +
+      grace_period_ms`. The expiry sweep skips a reservation
+      that is still in grace and emits no event for it
+      (ReservationExpiryServiceTest L167-176), and a commit
+      within grace succeeds as COMMITTED
+      (ClockSkewIntegrationTest L45-60). A receiver therefore
+      sees no expiry event for a reservation committed within
+      grace. Once grace lapses the sweep expires the
+      reservation and emits its expiry event, and a later
+      commit is rejected with `RESERVATION_EXPIRED` (HTTP 410).
+
+      So a TTL boundary event at the deadline exists only in
+      `grace-split`. From `minimal` events alone, a receiver
+      cannot tell whether a reservation passed its TTL before
+      grace lapsed.
     named_profiles:
 
       tight-grace:
