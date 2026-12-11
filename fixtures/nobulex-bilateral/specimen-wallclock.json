@@ -1,0 +1,28 @@
+{
+  "scope": {
+    "profile": "nobulex",
+    "normative_status": "non_normative",
+    "source_crosswalk": "crosswalk/nobulex.yaml",
+    "calibration_owner": "Arian Gogani (Nobulex implementer, crosswalk/nobulex.yaml maintainer)",
+    "evidence_basis": "Deterministically regenerable specimen: a bilateral receipt with purpose signed in the preimage by both parties, produced by the Nobulex reference implementation with pinned test keys. Values are a published conformance vector for the bilateral_receipt crosswalk row only; nothing here is a conformance requirement on any external specification."
+  },
+  "preimage": {
+    "schema": "trustmere-bilateral-v1",
+    "purpose": "covenant_binding",
+    "action_ref": "1c8ce2bdf7b74309b2c57158c25d2ef5a906eba9679e500236ce75b61c007f18",
+    "issued_at": 1796611740,
+    "party_a": "3f4267187c05bb86618b8e87c0b0f410b646488e3fb56213fd8bff4dbfae5a43",
+    "party_b": "769db606d71755dec18966be7ef13929963cf3c26dd37cd237ba643d14909129",
+    "details": {
+      "order": "ORD-1001",
+      "amount_cents": 8000,
+      "currency": "usd",
+      "emission": "wall-clock emission by trustmere.bilateral.make_bilateral_receipt",
+      "acknowledges": "settlement of the ORD-1001 refund executed under the signed mandate",
+      "reissue": "v2: full action_ref digest; deterministic test keys, seeds sha256('trustmere-bilateral-test-party-a-v2') and sha256('trustmere-bilateral-test-party-b-v2')"
+    }
+  },
+  "preimage_hash": "e4e36b88de7d38daf9b1ab94fce07d00d5d5af8db1833eab38ad5852ee00872f",
+  "signature_a": "e43201151cc4ae64ca408ee345e914ec9b97384f94aacd4db9801205bbedeaace1d52a2a04d406a00888c7727e582b8c0b7b88d503c3d6d43c67317c16fc2a0d",
+  "signature_b": "8a2a4d35aef57fda72747722b275c7d5a352ef2d5915f7faa84230be1177f1ae9f64a2698cc625d937c98978e3b7001fae89f485e2edef0dc81d747fe3467f00"
+}
