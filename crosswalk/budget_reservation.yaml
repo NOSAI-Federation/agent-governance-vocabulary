@@ -491,8 +491,10 @@ verbs:
 #
 #   - `minimal`     : 4 states (ACTIVE / COMMITTED / RELEASED /
 #                     EXPIRED). Grace is an HTTP-410 boundary
-#                     contract. The overage outcome depends on
-#                     the budget's overage_policy (no state change).
+#                     contract. No dedicated overage state: the
+#                     budget's overage_policy decides whether the
+#                     commit is refused (reservation stays ACTIVE)
+#                     or succeeds (reservation becomes COMMITTED).
 #                     Implementer: Cycles.
 #   - `grace-split` : 6 states (RESERVED / COMMITTED / RELEASED /
 #                     EXPIRED_IN_GRACE / EXPIRED_BEYOND_GRACE /
@@ -582,7 +584,7 @@ reservation_lifecycle:
         Authority emit `audit.reconciliation_gap` and leaves the
         spend undebited.
 
-    - minimal: "(no state change, outcome set by overage_policy)"
+    - minimal: "(no dedicated overage state; refused overage leaves ACTIVE, successful commit moves to COMMITTED)"
       grace_split: QUARANTINED
       semantics: |
         Commit amount exceeds the reservation. Profile `minimal`
@@ -592,9 +594,14 @@ reservation_lifecycle:
         ACTIVE. Debt accrues on the balance only under
         `ALLOW_WITH_OVERDRAFT`, and `OVERDRAFT_LIMIT_EXCEEDED`
         is returned on that path when debt plus the shortfall
-        would pass `overdraft_limit`. `ALLOW_IF_AVAILABLE` (the
-        Cycles fallback default) charges what remaining budget
-        covers. Profile `grace-split` (ASP default REJECT)
+        would pass `overdraft_limit`, and the reservation stays
+        ACTIVE on that refusal. `ALLOW_IF_AVAILABLE` (the Cycles
+        fallback default) charges what remaining budget covers.
+        Any overage commit that succeeds, including one whose
+        charge `ALLOW_IF_AVAILABLE` capped to the available
+        budget, moves the reservation to COMMITTED (cycles-server
+        OverdraftIntegrationTest L112-141 at 4508005d). Profile
+        `grace-split` (ASP default REJECT)
         moves the reservation to the terminal QUARANTINED state.
         The spend is NOT debited and operator escalation is
         required.
@@ -620,7 +627,10 @@ reservation_lifecycle:
         ALLOW_WITH_OVERDRAFT records the shortfall as debt on the
         balance and returns HTTP 409 `OVERDRAFT_LIMIT_EXCEEDED`
         when debt plus the shortfall would pass
-        `overdraft_limit`. No path creates a quarantined
+        `overdraft_limit`. There is no dedicated overage state.
+        A refused overage leaves the reservation ACTIVE, and a
+        commit that succeeds under either ALLOW policy, capped or
+        not, moves it to COMMITTED. No path creates a quarantined
         reservation.
       states:
 
@@ -765,6 +775,22 @@ reservation_lifecycle:
       SHOULD branch on the envelope error class rather than the
       profile-specific terminal name.
 
+      What a receiver can infer from a reservation-state error
+      differs by profile. Under `grace-split` (ASP Draft-01
+      §3.3) the error distinguishes a settled reservation from a
+      released one. Under `minimal` (cycles-server commit.lua
+      L123-128 at 4508005d) both COMMITTED and RELEASED
+      reservations produce HTTP 409 `RESERVATION_FINALIZED` when
+      a new commit reaches the reservation-state check. Earlier
+      checks take precedence: a same-key replay of the original
+      commit returns its stored response, and a closed owning
+      tenant returns `TENANT_CLOSED` (commit.lua L60-108). The
+      HTTP error mapping (RedisReservationRepository L2537-2538)
+      does not expose the underlying reservation state. A
+      receiver that gets `RESERVATION_FINALIZED` needs a
+      reservation lookup (`get_reservation`) or the original
+      outcome evidence to distinguish commitment from release.
+
     release_against_terminal: |
       Profile-specific, not shared. `grace-split` (ASP Draft-01
       §3.3): `release` against a committed reservation, or against
@@ -862,7 +888,8 @@ reservation_lifecycle:
     - |
       Overage-handling convergence: `grace-split` makes operator
       escalation observable as a state (QUARANTINED); `minimal`
-      leaves the reservation state unchanged and reports the
+      has no overage state, leaves a refused commit ACTIVE,
+      moves a successful one to COMMITTED and reports the
       outcome per overage_policy (HTTP 409 BUDGET_EXCEEDED under
       REJECT, balance debt under ALLOW_WITH_OVERDRAFT). Canonical
       vocab SHOULD declare whether both patterns remain conformant
