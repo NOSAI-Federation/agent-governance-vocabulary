@@ -239,6 +239,7 @@ descriptor_dimensions:
   refusal_authority: verifier
   invariant_survival: pre_action
   replay_class: decision_replay
+  replay_class_assessment: unassessed
   governed_action_class: read
   notes: |
     The identity check is evaluated by the verifier at request-processing
