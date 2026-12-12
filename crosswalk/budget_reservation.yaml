@@ -592,10 +592,20 @@ reservation_lifecycle:
         commit returns HTTP 409 `BUDGET_EXCEEDED`, nothing is
         debited, no debt accrues and the reservation stays
         ACTIVE. Debt accrues on the balance only under
-        `ALLOW_WITH_OVERDRAFT`, and `OVERDRAFT_LIMIT_EXCEEDED`
-        is returned on that path when debt plus the shortfall
-        would pass `overdraft_limit`, and the reservation stays
-        ACTIVE on that refusal. `ALLOW_IF_AVAILABLE` (the Cycles
+        `ALLOW_WITH_OVERDRAFT` with a positive `overdraft_limit`,
+        which each budget scope carries on its own balance. On
+        that path the commit is refused with HTTP 409
+        `OVERDRAFT_LIMIT_EXCEEDED` when debt plus the shortfall
+        would pass the limit on any affected scope, and the
+        reservation stays ACTIVE on that refusal. With a scope's
+        `overdraft_limit` absent or 0, `ALLOW_WITH_OVERDRAFT`
+        behaves as `ALLOW_IF_AVAILABLE` there: the charge is
+        capped, no debt accrues and the commit succeeds
+        (cycles-protocol-v0.yaml L1205-1208 and L1350-1355 at
+        a596d205, OverdraftIntegrationTest L314-356 at 4508005d).
+        The same error code also refuses new reservations against
+        a scope already over its limit (L98-100), which is outside
+        this commit path. `ALLOW_IF_AVAILABLE` (the Cycles
         fallback default) charges what remaining budget covers.
         Any overage commit that succeeds, including one whose
         charge `ALLOW_IF_AVAILABLE` capped to the available
@@ -624,10 +634,13 @@ reservation_lifecycle:
         `BUDGET_EXCEEDED` without debiting or accruing debt, and
         the reservation stays ACTIVE. ALLOW_IF_AVAILABLE charges
         the overage only up to remaining budget.
-        ALLOW_WITH_OVERDRAFT records the shortfall as debt on the
-        balance and returns HTTP 409 `OVERDRAFT_LIMIT_EXCEEDED`
-        when debt plus the shortfall would pass
-        `overdraft_limit`. There is no dedicated overage state.
+        ALLOW_WITH_OVERDRAFT with a positive `overdraft_limit` on
+        the scope records the shortfall as debt on the balance,
+        and the commit returns HTTP 409 `OVERDRAFT_LIMIT_EXCEEDED`
+        when debt plus the shortfall would pass that scope's
+        limit. With the scope's `overdraft_limit` absent or 0 it
+        behaves as ALLOW_IF_AVAILABLE, capping the charge with no
+        debt. There is no dedicated overage state.
         A refused overage leaves the reservation ACTIVE, and a
         commit that succeeds under either ALLOW policy, capped or
         not, moves it to COMMITTED. No path creates a quarantined
