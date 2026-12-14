@@ -600,9 +600,15 @@ reservation_lifecycle:
         reservation stays ACTIVE on that refusal. With a scope's
         `overdraft_limit` absent or 0, `ALLOW_WITH_OVERDRAFT`
         behaves as `ALLOW_IF_AVAILABLE` there: the charge is
-        capped, no debt accrues and the commit succeeds
+        capped and no debt accrues on that scope
         (cycles-protocol-v0.yaml L1205-1208 and L1350-1355 at
         a596d205, OverdraftIntegrationTest L314-356 at 4508005d).
+        When the commit touches several scopes, a scope with a
+        positive limit can still refuse it with
+        `OVERDRAFT_LIMIT_EXCEEDED`, because the implementation
+        first caps the charge from the zero-limit scopes and then
+        checks each positive-limit scope against the capped
+        amount (commit.lua L224-252 at 4508005d).
         The limit is checked per commit and is not atomic across
         concurrent commits, so concurrent commits that each pass
         the check can leave a scope's debt above its limit. The
