@@ -158,18 +158,26 @@ signal_types:
       - receipt.attestation_level
       - receipt.policy_hash
       - receipt.previous_policy_hash
-      - receipt.compound_digest                         # the digest itself (signature target, not a covered field)
-      - receipt.compound_digest_ed25519_signature       # the signature
       - interaction_pattern.*
       - context_continuity.*
+    # Verification material: the signed digest and its signature. Neither
+    # is a claim covered by the signature nor an unsigned response field —
+    # the Ed25519 signature is computed over the raw 32 bytes of the digest.
+    signature_fields:
+      - receipt.compound_digest                         # the signature target (SHA-256 hex, construction above)
+      - receipt.compound_digest_ed25519_signature       # Ed25519 over the raw digest bytes, kid agentid-2026-03
     # `receipt.action_ref` on `/verify` echoes a caller-supplied
     # `action_ref` when one is provided; otherwise it falls back to
     # the receipt UUID (equal to `receipt.hash.receipt_id`). The
-    # canonical action_ref construction —
-    # SHA-256(agent_id || action_type || scope || int64_be(ts_ms)),
-    # raw concatenation — is produced by the gateway
-    # `verifier-attestation` route, not by `/verify`. Do not treat the
-    # `/verify` value as the canonical form unless the caller supplied it.
+    # canonical action_ref is produced by the gateway
+    # `verifier-attestation` route, not by `/verify`, and is versioned:
+    #   action_ref_version: 1 — SHA-256(agent_id || action_type || scope || int64_be(ts_ms)),
+    #     raw concatenation; frozen as pinned in agentid-aps-interop tag
+    #     interop-freeze-2026-10-01; tuple-ambiguous (no field framing).
+    #   action_ref_version: 2 — SHA-256(RFC 8785 JCS({agent_id, action_type, scope, timestamp_ms})),
+    #     timestamp_ms an integer in [0, 2^53-1]; the canonical form going forward
+    #     (agentid-aps-interop fixtures/action-ref/v2).
+    # Do not treat the `/verify` value as either form unless the caller supplied it.
     endpoints:
       verify:        "POST https://getagentid.dev/api/v1/agents/verify"
       register:      "POST https://getagentid.dev/api/v1/agents/register"
