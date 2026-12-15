@@ -1135,6 +1135,22 @@ const LEGACY_FIXTURES = new Set([
   'fixtures/interop-week-1/trust-verification-agentid.json'
 ])
 
+// `positive_specimen` names the file a set of negative vectors was made from,
+// relative to the fixture that names it. Without that file a reader cannot see
+// what each vector changed, and a typo or a rename would leave the name
+// dangling with every other check green. This establishes only that the name
+// leads to a regular file inside the data root, not that the vectors were
+// made from it.
+function positiveSpecimenError(fixture, name) {
+  if (typeof name !== 'string' || name.trim() === '') return 'must be a nonempty string'
+  const target = path.resolve(path.dirname(fixture), name)
+  if (!fs.existsSync(target)) return `'${name}' does not exist (resolved from the directory of this fixture)`
+  const contained = containmentError(target)
+  if (contained) return `'${name}': ${contained}`
+  if (!fs.statSync(target).isFile()) return `'${name}' is not a regular file`
+  return null
+}
+
 function validateFixtures() {
   walkFixtures(FIXTURES_DIR)
   const SCOPE_KEYS = ['profile', 'normative_status', 'source_crosswalk', 'calibration_owner', 'evidence_basis']
@@ -1167,6 +1183,10 @@ function validateFixtures() {
     }
     if (typeof scope.source_crosswalk === 'string' && !fs.existsSync(path.join(ROOT, scope.source_crosswalk))) {
       err(rel, `scope.source_crosswalk '${scope.source_crosswalk}' does not exist in the repository`)
+    }
+    if ('positive_specimen' in doc) {
+      const problem = positiveSpecimenError(full, doc.positive_specimen)
+      if (problem) err(rel, `positive_specimen ${problem}`)
     }
   }
   if (verbose && fixtureFiles.length > 0) {
