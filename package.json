@@ -8,9 +8,9 @@
   },
   "scripts": {
     "validate": "node scripts/validate-crosswalks.js",
-    "test": "npm run validate && npm run test:matrix-coverage && npm run check:matrix && npm run test:matrix-render && npm run test:pairwise && npm run test:alternative && npm run test:validators && npm run test:match-migration && npm run check:fixtures && npm run check:purpose-gate && npm run test:descriptor-shape && npm run test:record-profiles",
+    "test": "npm run validate && npm run test:matrix-coverage && npm run check:matrix && npm run test:matrix-render && npm run test:pairwise && npm run test:alternative && npm run test:validators && npm run test:match-migration && npm run check:fixtures && npm run check:purpose-gate && npm run test:descriptor-shape && npm run test:record-profiles && npm run test:replay-assessment",
     "test:validators": "node scripts/validators/test-entity-continuity-pdr.js",
-    "check:fixtures": "node scripts/validators/check-handoff-decay-fixtures.js",
+    "check:fixtures": "node scripts/validators/check-handoff-decay-fixtures.js && node scripts/validators/test-positive-specimen.js",
     "generate:matrix": "node scripts/generate-crosswalk-matrix.js",
     "test:match-migration": "node scripts/validators/test-match-type-migration.js",
     "check:matrix": "node scripts/generate-crosswalk-matrix.js --check",
@@ -21,7 +21,8 @@
     "test:pairwise": "node scripts/validators/test-pairwise-composition.js",
     "test:alternative": "node scripts/validators/test-alternative-crosswalks.js",
     "test:matrix-coverage": "node scripts/validators/test-matrix-coverage.js",
-    "test:record-profiles": "node scripts/validators/test-record-profiles.js"
+    "test:record-profiles": "node scripts/validators/test-record-profiles.js",
+    "test:replay-assessment": "node scripts/validators/test-replay-assessment.js"
   },
   "repository": {
     "type": "git",
@@ -36,6 +37,6 @@
   },
   "homepage": "https://github.com/NOSAI-Federation/agent-governance-vocabulary#readme",
   "devDependencies": {
-    "js-yaml": "^5.5.0"
+    "js-yaml": "^5.5.1"
   }
 }
