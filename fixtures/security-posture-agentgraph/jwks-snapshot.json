@@ -1,0 +1,48 @@
+{
+  "scope": {
+    "profile": "security_posture_agentgraph_evidence",
+    "normative_status": "non_normative",
+    "source_crosswalk": "crosswalk/agentgraph.yaml",
+    "calibration_owner": "aeoess (registry maintainer), for the 2026-12-08 review in issue #284. AgentGraph (kenneives) owns the issuer, the key and the attestation format.",
+    "evidence_basis": "Snapshot of https://agentgraph.co/.well-known/jwks.json retrieved 2026-12-07, used by verify.py to check attestation.jws, a SecurityPostureAttestation AgentGraph issued for the Agent Passport System repository. It shows which key signed the attestation, not that the scan findings are correct."
+  },
+  "source": "https://agentgraph.co/.well-known/jwks.json",
+  "retrieved": "2026-12-07",
+  "jwks": {
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "JwovTLVbpgk85zlMNruTiLzp85dAucsZWngs8NisBFg",
+        "kid": "agentgraph-security-v1",
+        "use": "sig",
+        "alg": "EdDSA"
+      },
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "JwovTLVbpgk85zlMNruTiLzp85dAucsZWngs8NisBFg",
+        "kid": "6U8Zqv4KpmzaI_MMt0-72wwKx7p72zvQdULYhS3uUWQ",
+        "use": "sig",
+        "alg": "EdDSA"
+      },
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "vPk-HNu9TKjPUuEfguB5qc8CW0f5irYpiGwoEWi6W_k",
+        "kid": "trust-v2-2026",
+        "use": "sig",
+        "alg": "EdDSA"
+      },
+      {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "QNCTyZgv4F93WMRaGqTVd9H08k35LVLnhY3IwfsM1Vk",
+        "y": "sBtNAmkFYPFDQPCXgleuOzZdBVHExK9ooHPhDgmkNDg",
+        "kid": "catalog-es256-v1",
+        "use": "sig",
+        "alg": "ES256"
+      }
+    ]
+  }
+}
