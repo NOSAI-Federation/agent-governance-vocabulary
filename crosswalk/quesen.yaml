@@ -191,6 +191,7 @@ descriptor_dimensions:
       toward the irreversible primitive. Receipt retention afterward is
       record-keeping, not invariant survival.
     replay_class: fingerprint_only
+    replay_class_assessment: unassessed
     replay_notes: |
       What is replayable from the recorded evidence alone. The response
       carries digests (input_snapshot_hash + commit_sha), not the input, so

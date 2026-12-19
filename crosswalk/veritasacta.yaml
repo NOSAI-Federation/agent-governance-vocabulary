@@ -192,6 +192,7 @@ descriptor_dimensions:
       is the output, not a promise. This is post-action attestation by design.
 
     replay_class: decision_replay
+    replay_class_assessment: unassessed
     replay_notes: |
       Given the receipt JSON + the Ed25519 public key (embedded in `kid`),
       any verifier can replay the signature verification offline and confirm

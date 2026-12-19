@@ -193,6 +193,7 @@ signal_types:
       refusal_authority: consumer_policy
       invariant_survival: post_action
       replay_class: fingerprint_only
+      replay_class_assessment: unassessed
       governed_action_class: delegate
     requires:
       - observation_window
@@ -324,6 +325,7 @@ signal_types:
       refusal_authority: consumer_policy
       invariant_survival: post_action
       replay_class: fingerprint_only
+      replay_class_assessment: unassessed
       governed_action_class: publish
       measurement_point: mutation_boundary
 
@@ -481,6 +483,80 @@ descriptor_dimensions:
   replay_class:
     question: "What level of replay is possible from recorded evidence alone?"
     values: ["full_replay", "decision_replay", "fingerprint_only", "no_replay"]
+    criteria_revision: replay-criteria-1
+    notes: |
+      These are vocabulary classification criteria for decision_replay and
+      fingerprint_only. A classification describes the evidence available for
+      a specified determination under stated trust and access conditions. It
+      does not establish independent verification of the implementation or
+      conformance to an external standard. Criteria for full_replay are not
+      yet defined. A full_replay declaration does not establish that the
+      decision_replay criteria were met and must not be treated as evidence
+      of a stronger verified replay capability.
+
+      decision_replay: a named evaluation procedure deterministically
+      reproduces a specified recorded determination using the exact historical
+      policy and evaluator versions. Every required input is recorded or bound
+      by content hash. Model outputs, time and live state observations are the
+      values used then, never replacements fetched later.
+      The crosswalk must name the determination, the policy and evaluator
+      versions, and who can run the replay. For referenced inputs it must
+      state their holder, access conditions and retention. It must state the
+      evidence that binds the recorded or referenced inputs to the historical
+      evaluation. Replay by an independent third party is a stronger property
+      and is stated separately.
+      Replay is possible only while the required inputs, policy and evaluator
+      remain available to the stated audience. Missing required evidence,
+      including a missing input, policy version or evaluator version, produces
+      replay unavailable. Evidence that fails a required integrity, binding or
+      ordering check is reported as invalid. Neither outcome is a reproduced
+      determination. A checker may also report missing evidence as a fault in
+      the record, provided it reports replay unavailable. If valid historical
+      inputs and versions produce a different determination, the checker
+      reports a reproduction mismatch.
+      The replay result stays distinguishable from the determination being
+      reproduced, so a reproduced denial is a successful replay.
+      The crosswalk must point to vectors for:
+      - the historical determination reproduced, both an allow and a deny
+        where the system produces both
+      - a changed bound input rejected even when it would yield the same
+        determination, including recorded time, live state or model output
+        where the evaluation used them
+      - a substituted policy or evaluator version rejected even when it would
+        yield the same determination
+      - a missing input, policy version or evaluator version reported as
+        replay unavailable
+      - evidence that fails an integrity, binding or ordering check reported
+        as invalid
+      - a recorded determination that the valid inputs and versions do not
+        reproduce, reported as a reproduction mismatch.
+
+      fingerprint_only: supplied artifacts can be checked against the record's
+      input commitments, but historical recomputation has not been shown. A
+      matching hash shows that an artifact matches the recorded commitment,
+      not that the evaluator used that artifact. The crosswalk must state the
+      basis for treating the commitments as commitments to evaluated inputs,
+      and whether that basis is the issuer's own assertion or binding a reader
+      can check independently. A hash of an identifier, or a hash supplied by
+      the caller and passed through without being checked against the
+      evaluated input, does not establish input binding. Bound inputs that are
+      retained may support decision_replay once its criteria are met.
+
+      Rendering a recorded decision does not establish decision_replay.
+      Re-evaluation counts only when it reproduces the historical
+      determination under the conditions above. Reproduction does not show
+      that the evidence was true or that the action took place.
+
+      Declarations made before these criteria are not established under them.
+      Every decision_replay or fingerprint_only declaration carries
+      replay_class_assessment next to the value. It reads "unassessed" until
+      reviewed, and afterwards names the criteria revision it was assessed
+      against, replay-criteria-1 for this text. An assessed declaration also
+      carries replay_class_assessment_ref, a link to the review that records
+      the evidence behind the classification and confirms or changes the
+      value. The validator checks that these fields are present and well
+      formed. It cannot check that the review happened.
+      Discussion: #255.
 
   governed_action_class:
     question: "What class of action is being governed?"
