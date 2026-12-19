@@ -361,6 +361,38 @@ const VALID_SIGNAL_STATUS = new Set(['canonical', 'proposed', 'reserved', 'depre
 // canonical definition belongs in a crosswalk, not the definition.
 const IMPLEMENTER_ARTIFACT_RE = /\bkid\b|https?:\/\/|-ed25519-|[0-9a-f]{32,}/i
 
+// Top-level vocabulary entries that carry a lifecycle status, such as
+// crosswalk_evidence_states and record_profiles, follow the same review_by
+// rule as signal types. Before this check, a review date outside
+// signal_types was never enforced (found at the 2026-12-08 review, #301).
+// The document-level `status` at the root is a label, not an entry, and is
+// not checked. A proposed or reserved entry without review_by is not yet
+// checked here; requiring one is a separate decision.
+function validateTopLevelStatus(vocab) {
+  for (const [name, entry] of Object.entries(vocab || {})) {
+    if (name === 'signal_types' || !entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    if (!Object.prototype.hasOwnProperty.call(entry, 'status')) continue
+    const status = entry.status
+    if (!VALID_SIGNAL_STATUS.has(status)) {
+      err(VOCAB_PATH, `${name}: invalid status "${status}" (allowed: ${[...VALID_SIGNAL_STATUS].join(', ')})`)
+      continue
+    }
+    if (status !== 'proposed' && status !== 'reserved') continue
+    const reviewBy = entry.review_by
+    // js-yaml turns a bare ISO date into a Date object; accept both forms.
+    const reviewStr = reviewBy instanceof Date ? reviewBy.toISOString().slice(0, 10) : reviewBy
+    if (reviewBy === undefined || reviewBy === null || reviewBy === '') {
+      // Not yet required at top level: record_profiles is proposed without a
+      // review_by, and requiring one is a vocabulary decision of its own.
+      continue
+    } else if (Number.isNaN(Date.parse(reviewStr))) {
+      err(VOCAB_PATH, `${name}: ${status} review_by "${reviewStr}" is not a parseable ISO date`)
+    } else if (Date.parse(reviewStr) < Date.now()) {
+      err(VOCAB_PATH, `${name}: review_by ${reviewStr} passed; promote/re-date (proposed) or remove (reserved)`)
+    }
+  }
+}
+
 function validateSignalStatus(vocab) {
   const signalTypes = (vocab && vocab.signal_types) || {}
   for (const [name, entry] of Object.entries(signalTypes)) {
@@ -1101,6 +1133,7 @@ checkNegativeFixtures()
 // carry a valid status with the evidence its status implies. Runs once, after
 // the per-crosswalk signal/system checks.
 validateSignalStatus(vocab)
+validateTopLevelStatus(vocab)
 
 // Fixture packs: fixtures/**/*.json. Convention set in the PR #116 review:
 // a fixture that can travel alone must carry its own scope and claim
