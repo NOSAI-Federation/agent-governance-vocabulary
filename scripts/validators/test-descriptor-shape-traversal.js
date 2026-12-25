@@ -230,6 +230,7 @@ console.log('\nIssue #145 — descriptor_dimensions shape traversal\n')
 {
   const r = runWith(`${HEAD}descriptor_dimensions:
   replay_class: decision_replay
+  replay_class_assessment: unassessed
   note: Prose.
   replay_notes: Prose about replay.
   replay_class_notes: More prose.

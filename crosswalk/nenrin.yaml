@@ -3,15 +3,18 @@
 # Mapped system: NENRIN, the open conduct-witness ledger run by HORIZON SHIELD
 # (The HORIZONs Co., Ltd.), and the record formats it accepts. Every path below is
 # pinned to ogasurfproject-jpg/horizon-shield at commit
-# a2c1c0b49d5c417d7e836c0571b876924132470e (main on 2026-10-05). No claim here is
-# made about any later commit.
+# b633b37668c528a94c72d381cf822207bb7b0a86 (main on 2026-12-08). No claim here is
+# made about any later commit. A path that does not start with workers/ or ops/
+# is relative to workers/hs-ledger/ (src/worker.js is
+# workers/hs-ledger/src/worker.js). The previous revision of this file was pinned
+# to a2c1c0b49d5c417d7e836c0571b876924132470e (2026-10-05).
 #
 # Three emitted artifacts are mapped, and each row says which one it rests on:
 #
 #   W  the witness record: a jidec-path-v1 walk of an agent endpoint, filed at
 #      POST https://ledger.horizonshield.dev/witness, optionally Ed25519-signed by
-#      the witness with a key served on the witness's own domain
-#      (src/worker.js lines 1528-1600 at the pinned commit).
+#      the witness with a key served on the witness's own domain, or under its
+#      own GitHub account (src/worker.js lines 1844-1952 at the pinned commit).
 #   A  the agreement record: a2a-agreement-v1.1, two parties signing the same
 #      canonical preimage (nenrin/agreement-v0/agreement_verify.py).
 #   S  the MUSUBI settlement: a2a-settlement-v1.x, the output of a deterministic
@@ -46,17 +49,44 @@
 #      (file sha256 11c27fcfe18895cef09f9683136984a50ffdf2bea10f0d9a44566653f052243f).
 #
 # The operator of the ledger is also a party to records A and S above and is the
-# subject of record W. That is disclosed here because it limits what the examples
-# show: they establish the shapes are emitted, not that independent parties use them.
+# subject of records W and W2. That is disclosed here because it limits what the
+# examples show: they establish the shapes are emitted, not that independent
+# parties use them.
+#
+# Use by parties other than the operator, as of the pinned commit. These lines
+# say who signed or ran something. They do not say that those parties are
+# unaffiliated with the operator or with each other.
+#   W  Signed walks from seven domains other than the operator's are anchored in
+#      the ledger: agent-passport.org, api.babyblueviper.com, invinoveritas.dev,
+#      kuangmi-bit.github.io, ovaic.org, pipavlo82.github.io and sencor.ai
+#      (ops/adoption/latest.json, measured 2026-12-07T08:12:00Z, with the ledger
+#      entry numbers for each domain).
+#   S  One MUSUBI contract has no party from the operator: agent-passport.org and
+#      kuangmi-bit.github.io, published by the parties at
+#      https://github.com/kuangmi-bit/musubi-peer-contract (contract_sha256
+#      d7118f285250241513db1ce244a7ec4b4fbfd9160123ba466abdfad727b70f81). Its
+#      a2a-settlement-v1.10 settlement is final with verdict within_grant
+#      (settlement sha256
+#      a21190c7f30ed2436b96efe05d7434f9319b41d5cf42e50ed8c730d6b4067fe7), and
+#      ops/adoption/latest.json records that nenrin/musubi-v0/settle_v1_10.py
+#      recomputes it byte for byte.
+#   A  The only agreement record signed by both parties is still worked example A.
+#   Verifiers. Two Python verifiers maintained outside the operator, by
+#      kuangmi-bit and babyblueviper1, reproduce the reference verdict on every
+#      shared interop vector they are run against on the TSUNAGI board
+#      (ops/tsunagi/board.json, run 2026-12-07T18:59:49Z; first passes
+#      2026-10-08 and 2026-10-09 in ops/tsunagi/history.json). Those vectors are
+#      NENRIN provenance bundles (nenrin/interop-v0 to interop-v0.3), not records
+#      W, A or S.
 
 system:
   name: NENRIN conduct-witness ledger
   short_name: NENRIN
   home: https://ledger.horizonshield.dev
-  github: https://github.com/ogasurfproject-jpg/horizon-shield/tree/a2c1c0b49d5c417d7e836c0571b876924132470e/workers/hs-ledger/nenrin
-  spec: https://github.com/ogasurfproject-jpg/horizon-shield/blob/a2c1c0b49d5c417d7e836c0571b876924132470e/workers/hs-ledger/nenrin/NENRIN_SPEC_v1.md
+  github: https://github.com/ogasurfproject-jpg/horizon-shield/tree/b633b37668c528a94c72d381cf822207bb7b0a86/workers/hs-ledger/nenrin
+  spec: https://github.com/ogasurfproject-jpg/horizon-shield/blob/b633b37668c528a94c72d381cf822207bb7b0a86/workers/hs-ledger/nenrin/NENRIN_SPEC_v1.md
   implementation: Cloudflare Worker hs-ledger (workers/hs-ledger/src/worker.js); offline verifiers npm nenrin-verify and PyPI nenrin-verify
-  version_tested: hs-ledger at a2c1c0b49d5c417d7e836c0571b876924132470e
+  version_tested: hs-ledger at b633b37668c528a94c72d381cf822207bb7b0a86
   role: >
     An append-only ledger, anchored to Bitcoin through OpenTimestamps, of
     observations of agent endpoints taken by parties other than the endpoint's
@@ -112,7 +142,7 @@ signal_types:
       Where it differs, three points:
       (1) What is attested. The signature is the witness's, over the
       record_canonical bytes exactly as filed (src/worker.js witnessVerifySig,
-      lines 374-379). It attests to what that witness observed when it walked
+      lines 539-548). It attests to what that witness observed when it walked
       the endpoint, not that the governing party met its own requirement, and
       the result is advisory: a consumer decides what to do with it. Unsigned
       witness records are also accepted and are marked signed: false; only
@@ -128,7 +158,7 @@ signal_types:
       W2; the signature covers the whole record_canonical string, so every
       member is signed. The signature itself travels beside the record, not
       inside it. For records filed from 2026-10-02 the ledger stores it and
-      serves it at GET /witness/{sha} (src/worker.js line 1594); before that date
+      serves it at GET /witness/{sha} (src/worker.js lines 1935-1937); before that date
       the ledger verified it at filing and kept the public key and signed_domain
       only.
       Artifact S answers the delegation-scope half of this term (verdict
@@ -147,7 +177,9 @@ signal_types:
       domain. The record's own vantage_limitation discloses prior collaboration
       between the witness and the operator and makes no claim of unaffiliated
       independence; one signed walk shows the shape is emitted and verifiable,
-      not that independent parties use it.
+      not that independent parties use it. Signed walks from seven domains other
+      than the operator's are anchored as of the pinned commit (see the header);
+      that is a count of signers, not of unaffiliated ones.
 
   behavioral_trust:
     canonical: behavioral_trust
@@ -161,7 +193,7 @@ signal_types:
       counts{PASS,FAIL}, witness_diversity{distinct_names,distinct_vantages},
       measurements[], discrepancies[] and freshness, and its red team refuses a
       record carrying any score-shaped key as score_injection
-      (nenrin/resume-v1/RESUME_SPEC_v1.md lines 34 and 56). A consumer that wires
+      (nenrin/resume-v1/RESUME_SPEC_v1.md lines 34 and 57). A consumer that wires
       the résumé up as behavioral_trust would be supplying the scoring policy
       itself and attributing it to NENRIN.
 
@@ -172,7 +204,7 @@ signal_types:
       peer_review is a first-party attestation from the task delegator about the
       executor's delivery. A NENRIN witness is by rule not the walked agent's
       operator (a key served from the walked agent's own domain is refused as
-      self_witness, src/worker.js lines 1554-1558) and is not its delegator. In
+      self_witness, src/worker.js lines 1883-1893) and is not its delegator. In
       artifact S the principal signs approvals, not an assessment of delivery.
 
   completion_ratio:
@@ -214,7 +246,7 @@ signal_types:
       What overlaps: two signatures and a signed timestamp. Both parties sign the
       same preimage, the context string "a2a-agreement-v1.1\n" followed by the
       canonical form of every member except signatures (agreement_verify.py lines
-      56 and 188-194). Each party's public key sits inside the signed bytes
+      56 and 196-202). Each party's public key sits inside the signed bytes
       (parties[].public_key_ed25519_b64), so the record verifies offline, and the
       verifier never reports accepted unless both signatures verify. agreed_at
       and lower_bound (a Bitcoin block hash and height inside the signed bytes)
@@ -253,8 +285,10 @@ signal_types:
     notes: |
       NENRIN emits no identity grade, KYC assertion or principal endorsement. A
       signed witness record binds a key to a domain (signed_domain) by fetching
-      key_url; that is domain attribution of the witness, not verification of
-      the walked agent's identity.
+      key_url, or to a GitHub account (signed_domain github.com/<owner>) when the
+      key is served from raw.githubusercontent.com under a branch or tag
+      (src/worker.js lines 374-390); that is attribution of the witness, not
+      verification of the walked agent's identity.
 
   passport_grade:
     canonical: passport_grade
@@ -387,8 +421,9 @@ descriptor_dimensions:
     of action, and declaring one would assert a scope the record does not carry.
     Canonicalization, for system_attributes.canonicalization_profile: UTF-8 JSON,
     object keys sorted at every level, separators "," and ":" with no spaces,
-    non-ASCII unescaped, numbers as Python json.dumps writes them
-    (agreement_verify.py lines 115-118; conduct-v1 section 4). It differs from RFC
+    non-ASCII unescaped, numbers as Python json.dumps writes them, and a lone
+    surrogate, which UTF-8 cannot carry, written as a \u escape with lowercase
+    hex (agreement_verify.py lines 118-126; conduct-v1 section 4). It differs from RFC
     8785 in key order for characters outside the Basic Multilingual Plane (code
     point order, not UTF-16 code units) and in number formatting. The JS verifier
     is held to the Python bytes by committed float and string vectors
@@ -441,7 +476,9 @@ out_of_vocabulary_primitives:
       Relation to crosswalk/agentrust-trace.yaml: complementary. A pin adds an
       outside upper bound on when the record's exact bytes existed; it says
       nothing about the claims inside the record. As of the pinned commit no
-      TRACE record from an outside party has been pinned.
+      TRACE record from an outside party has been pinned (outside_trace_pins 0,
+      anchored and pending, in ops/adoption/latest.json, measured
+      2026-12-07T08:12:00Z).
 
 summary: |
   NENRIN is a witness ledger: it records what outside parties observed an agent
@@ -466,4 +503,7 @@ summary: |
   not a measured deviation).
   The operator is a party to the worked examples for A and S and the subject of
   the worked examples W and W2; the examples show the shapes are emitted, not that
-  they are in independent use.
+  they are in independent use. As of the pinned commit, signed walks from seven
+  other domains are anchored and one MUSUBI contract with no party from the
+  operator has a final settlement (listed in the header); those show use by
+  other parties, not that the parties are unaffiliated.

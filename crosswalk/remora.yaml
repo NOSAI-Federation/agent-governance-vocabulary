@@ -11,35 +11,36 @@
 # hash-chained audit log.
 #
 # Every source path below is pinned to commit
-# 1684a2d83e0711fdb947b1a3a43f1c012a84a4e8 of darklordVirtual/REMORA-research.
-# The REMORA code base is source-available under BUSL-1.1. This crosswalk file
-# alone is contributed under Apache-2.0.
+# f0707b6bc241ef8f19a629ff78483c6b44bc6096 of darklordVirtual/REMORA-research.
+# Historical introduction: NOSAI-Federation/agent-governance-vocabulary#232
+# at REMORA commit 1684a2d83e0711fdb947b1a3a43f1c012a84a4e8 (2026-11-07).
+# REMORA source and artifacts retain their own terms; see the pinned LICENSE
+# and file-specific notices. This crosswalk alone is Apache-2.0.
 #
-# Scope of this first crosswalk: the policy-grant token and the tenant-scoped
-# REST control-plane audit chain. The separate JSONL development audit path,
-# execution leases, effect receipts and federation evidence are not mapped.
+# Canonical mappings remain limited to the policy grant and the REST tenant
+# audit chain. Verification notes cover adjacent native evidence, not new
+# canonical mappings.
 
 system:
   name: REMORA
   home: https://github.com/darklordVirtual/REMORA-research
   github: https://github.com/darklordVirtual/REMORA-research
-  pinned_commit: 1684a2d83e0711fdb947b1a3a43f1c012a84a4e8
+  pinned_commit: f0707b6bc241ef8f19a629ff78483c6b44bc6096
   role: >
     Policy decision and enforcement layer for tool-calling agents. Issues a
-    signed authorization grant per accepted tool call and refuses execution
-    at the governed dispatcher without one. Does not provide agent identity,
+    signed authorization grant on covered accept paths and checks authority
+    before dispatch on governed paths. Does not provide agent identity,
     reputation scoring or settlement.
   license: "BUSL-1.1 (source-available)"
 
 license: Apache-2.0
 maintainer:
   github: darklordVirtual
-  confirmed_at: "2026-11-07"
+  confirmed_at: "2026-12-07"
 
 # ─────────────────────────────────────────────────
 # SYSTEM ATTRIBUTES
-# Declared for the PolicyDecisionToken v3 format, the only REMORA format a
-# third party can verify without holding the issuer's secret.
+# Scoped to the mapped PolicyDecisionToken v3 format, not all artifacts.
 # ─────────────────────────────────────────────────
 system_attributes:
   signature_capability: classical  # v3: Ed25519 over "REMORA/POLICY-GRANT/v3" || 0x00 || canonical payload; kid = "ed25519-" + SHA-256(public key). v1/v2 HMAC-SHA256 need a shared key and are out of scope.
@@ -77,22 +78,13 @@ signal_types:
       audience, so it is meant to be used once and then discarded. The gate
       additionally refuses tokens over 3600 s old by issued_at, even if their
       signed expiry is later (remora/enforcement/gate.py). Single use holds
-      only when the redeeming call consumes the jti (check(..., consume=True)
-      on the governed execution paths) and the consumed-jti ledger is
-      durable: PostgreSQL (REMORA_PG_DSN), SQLite (REMORA_CHAIN_DB) or D1
-      (REMORA_STATE_ENDPOINT). Without one of these the gate falls back to an
-      in-process set, and consumed jti values are lost on process restart, so
-      a grant redeemed before the restart can be redeemed again after it
-      while it is still inside its expiry and age bounds. In strict mode
-      (strict=True, the setting used by servers/execution_api.py) an unsigned
-      token is refused, and a consuming check refuses a token without a jti.
-      In non-strict development mode (strict=False) an unsigned token can be
-      accepted with a warning, provided the applicable bindings
-      (observation_hash and context_hash, when the caller supplies them), the
-      audience and the temporal checks pass. On that unsigned legacy path a
-      missing expiry is permitted (an expiry that is present is enforced),
-      the 3600 s age limit still applies, and a token without a jti is not
-      tracked for single use. The action
+      for consuming checks against the deployment's shared, durable
+      consumed-jti ledger (PostgreSQL, SQLite or D1, depending on deployment).
+      Process-local state does not establish restart or replica durability;
+      a check without consumption is not a redemption. Strict execution
+      checks refuse unsigned tokens and require a jti for consumption.
+      Development and legacy paths are not evidence for this strict v3 claim.
+      The action
       field's type admits accept / verify / abstain / escalate, but production
       mints grants only for accept and the PEP authorizes only accept.
       These values are not a pass or fail on a named requirement. The
@@ -117,10 +109,10 @@ signal_types:
       The gate governs registered tool calls, including reads, writes and
       transfers. replay_class is not declared. observation_hash and
       context_hash are cryptographic bindings to the evaluated observation
-      and the authorization context; they let a holder of those inputs check
-      that a token was minted for them, but REMORA does not ship a procedure
-      or vector showing that the original decision can be reconstructed from
-      them, so no replay class is claimed.
+      and the authorization context; a holder of the exact inputs can
+      recompute their commitments. This does not establish which complete
+      inputs the evaluator consumed or recompute its historical decision.
+      This crosswalk declares no replay class.
     conformance_vectors: "vectors/v3/policy_grant.json"
 
   # ── Gaps. Each note states what was searched, at the pinned commit. ──
@@ -172,7 +164,7 @@ signal_types:
   security_posture:
     canonical: security_posture
     match: no_mapping
-    notes: "Searched remora/ at the pinned commit. No signed attestation over a repository, commit or output found."
+    notes: "Searched runtime sources and release-provenance documentation. Project release provenance is not a runtime-issued subject security posture signal."
 
   job_performance:
     canonical: job_performance
@@ -208,9 +200,10 @@ signal_types:
     canonical: bilateral_receipt
     match: no_mapping
     notes: >
-      Searched remora/ at the pinned commit. The decision token is signed by
-      the issuer only; no two-party signed receipt carrying a purpose was
-      found.
+      The grant is signed by the issuer. A registered verifier can separately
+      sign an EffectReceipt, but the receipt is not countersigned by the
+      other party over a shared purpose. Joining a grant to a receipt does
+      not produce a bilateral receipt.
 
 # ─────────────────────────────────────────────────
 # DECISION TRAJECTORY (separate vocabulary.yaml namespace)
@@ -235,10 +228,11 @@ decision_trajectory:
       deployment key can authenticate the HMAC; outsiders can inspect
       hash linkage but cannot independently verify record authorship.
       verify_audit_record_chain in remora/adapters/storage/control_plane.py
-      checks linkage and genesis, not HMAC authenticity. Detecting
-      truncation or a rewritten tail requires an externally retained
-      head/checkpoint. The separate unsigned JSONL development adapter
-      (remora/audit/hash_chain.py) is not mapped here.
+      checks linkage and genesis, not payload recomputation or HMAC
+      authenticity. An optional retention predecessor must come from a
+      checkpoint the caller already verified. Checking the expected tail
+      requires an independently retained head. The development hash chain
+      and execution-domain TenantAuditChain are not this mapping.
 
   baseline_revision:
     canonical: baseline_revision
@@ -270,7 +264,7 @@ decision_trajectory:
 # ─────────────────────────────────────────────────
 verification:
   jwks_url: null
-  test_vectors: "https://github.com/darklordVirtual/REMORA-research/blob/1684a2d83e0711fdb947b1a3a43f1c012a84a4e8/vectors/v3/policy_grant.json"
+  test_vectors: "https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/vectors/v3/policy_grant.json"
   notes: >
     REMORA is a library and self-hosted service, not a central issuer, so
     there is no public JWKS. A deployment distributes its Ed25519 verification
@@ -279,3 +273,49 @@ verification:
     and signature, which an independent verifier can check. The custody test
     at tests/test_token_v3_custody.py separately checks verify-only enforcement
     and that the kid is derived from the public key.
+    These references are not a deployment assessment or conformance claim.
+
+    Native evidence (not additional canonical mappings): ExecutionLease
+    authorizes a particular dispatch; it is not an execution result.
+    It binds the tool and argument hash, tenant, target, nonce and expiry.
+    The dispatcher checks the presented call; optional context bindings
+    depend on the issuing path. DecisionEnvelope records request,
+    assessment, gate and audit data. A schema-valid envelope does not
+    prove an external effect occurred.
+
+    An EffectReceipt records one verifier's observation. The tenant-scoped
+    signature check authenticates a registered verifier; REMORA joins the
+    receipt to dispatch lineage and adjudicates against the effect predicate.
+    The verifier's claimed_status is not REMORA's verdict; evidence can
+    remain inconclusive. Federation projection v2 records subject, selection
+    and evidence digests, but the projection alone does not establish
+    report-specific binding. That requires verifying the separate signed
+    result and its subject and evidence selection. The federation-port/v0
+    projection narrows exact-call binding and does not carry effect
+    verification. Neither a projection nor a signature proves a side effect.
+
+# Immutable references for the mapped and adjacent artifacts. The vectors
+# exercise their named formats only; linking does not relicense the files.
+# - license: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/LICENSE
+# - grant and authorization context: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/enforcement/token.py#L188
+# - emitted grant action and format: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/enforcement/token.py#L364-L405
+# - grant enforcement: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/enforcement/gate.py#L314-L354
+# - governed consumption: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/execution/service.py#L2512-L2548
+# - REST audit record: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/servers/api.py#L2408-L2433
+# - REST audit signing: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/servers/api.py#L1551-L1557
+# - REST chain verifier: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/adapters/storage/control_plane.py#L778-L805
+# - lease signed fields: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/enforcement/lease.py#L180-L232
+# - lease and presented call: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/enforcement/lease.py#L645-L733
+# - lease v2 signature vector: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/vectors/v2/execution_lease.json
+# - decision envelope: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/governance/envelope.py#L259-L325
+# - decision envelope schema: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/schemas/decision_envelope_schema.yaml
+# - effect receipt fields: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/governance/effect_receipt_signing.py#L74-L99
+# - tenant-scoped receipt signature: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/governance/effect_receipt_signing.py#L244-L277
+# - effect adjudication: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/governance/effect_receipt.py#L315-L375
+# - effect receipt tests: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/tests/test_effect_receipt_signing.py
+# - execution-domain audit vector (not REST): https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/vectors/v2/audit_chain.json
+# - federation evidence projection: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/federation/evidence.py#L72-L122
+# - federation result verification: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/remora/federation/results.py#L85-L112
+# - federation-port loss profile: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/docs/interop/FEDERATION_BRIDGE.md
+# - federation evidence tests: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/tests/test_federation_report_selection.py
+# - REST chain controls: https://github.com/darklordVirtual/REMORA-research/blob/f0707b6bc241ef8f19a629ff78483c6b44bc6096/tests/test_envelope_persistence.py#L174-L196
