@@ -236,7 +236,7 @@ decision_trajectory:
       connects, but for other records "a failed write of one is dropped"
       (audit_log.rs).
 
-      Partial on four points. (1) prev is the previous record's MAC, not a
+      Partial on five points. (1) prev is the previous record's MAC, not a
       content hash. "Anyone who can read it can forge records"
       (audit_chain.rs, about the key), so only a party holding the
       resident's key can check the chain. (2) The chain is for one Guard
@@ -244,7 +244,10 @@ decision_trajectory:
       agent. (3) It covers sandbox connections. Hook decisions are stored
       separately, one row for each decision_id, and the stored columns hold
       no signature over the receipt and no reference to an earlier one. (4)
-      At most two files are kept and the oldest records go first.
+      At most two files are kept and the oldest records go first. (5) The
+      effect log does not identify the version of the behavioral baseline
+      against which each decision was evaluated, as required by the
+      vocabulary's baseline_revision annotation.
 
       A second chain exists for mission grants. Each issue, claim and
       revocation is an authority transition that names the previous one by
