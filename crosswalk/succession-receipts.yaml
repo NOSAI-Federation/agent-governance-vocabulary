@@ -1,12 +1,18 @@
 # crosswalk/succession-receipts.yaml
 #
 # Succession Receipts, Authority-Handoff Receipt (AHR) v0.2
-# (draft-sabey-succession-receipts-05) -> Agent Governance Vocabulary
+# (draft-sabey-succession-receipts-06) -> Agent Governance Vocabulary
 #
 # Mapped artifact: the Authority-Handoff Receipt only.
-#   Internet-Draft read: https://www.ietf.org/archive/id/draft-sabey-succession-receipts-05.txt
-#     sha256 e58d45cd2dda8ed89bb184d9ddd6a2da4e0885edc338af9b8c24aacd4e695e64
-#     (45991 bytes, dated 23 September 2026), Sections 1 to 9 read in full.
+#   Internet-Draft read: https://www.ietf.org/archive/id/draft-sabey-succession-receipts-06.txt
+#     sha256 c9d563aef51e5b11adcab23f2593aa6a7f6889add70f448a2f469cddcb42790d
+#     (52324 bytes, dated 17 December 2026). Draft -05 (sha256
+#     e58d45cd2dda8ed89bb184d9ddd6a2da4e0885edc338af9b8c24aacd4e695e64) was
+#     read in full, Sections 1 to 9, and -06 was compared with it line by
+#     line. What changed: the canonical form (Section 4), the escaping of
+#     event payloads (4.3), a paragraph on the two parties (Section 3), a new
+#     Implementation Status section (Section 8, so Security Considerations is
+#     now Section 9), and references.
 #   Spec read: spec/authority-handoff-receipts.md in jsabes24/css-succession-receipts
 #     @ ffd6836fe141f86dd5539ddb668b6aceba876b0e (2026-11-04T17:04:26Z)
 #     sha256 a469e135ffcfef3938007f336222ad5578ad4ddb75e43cc214bfdc3cea2b4c69.
@@ -15,13 +21,17 @@
 #     commit with the author's corrections from PR #240. The diff from
 #     17ec7bc touches Section 2.1 (authorization_binding format and a new
 #     "Parties and identity" paragraph), Section 3 (canonical form) and
-#     Section 4 steps 2 and 6, which were re-read in full.
+#     Section 4 steps 2 and 6, which were re-read in full. Re-checked at
+#     e7e82bdf5525033d966a1946b6b94218d43de59e (2026-12-17): the only later
+#     change to this file is a dated clarification in Section 6, that only a
+#     signed ledger export attests completeness. That is the signer's claim,
+#     and it does not independently establish completeness. The ffd6836
+#     links stay, because the quoted text is the same there.
 #   README.md at ffd6836, sha256
 #     68705289498942694ac4baf6610fa98832d1f10f5bcb953793073b77e01fe5dd, quoted
 #     for the implementation cell only.
-#   Draft -05 stays the IETF pin. The author wrote on PR #240 that draft -06
-#   carries the same Section 3 correction and posts after this week's IETF
-#   meeting.
+#   Draft -06 cites this file as an informative reference and describes the
+#   receipt proof check under implementation below, with its limits.
 #   The draft says the complete member catalog is the AHR spec. Where the two
 #   differ, the rows identify the difference and record the author's
 #   clarification on PR #240.
@@ -44,7 +54,7 @@ system:
   short_name: Succession-Receipts
   home: https://github.com/jsabes24/css-succession-receipts
   spec: https://github.com/jsabes24/css-succession-receipts/blob/ffd6836fe141f86dd5539ddb668b6aceba876b0e/spec/authority-handoff-receipts.md
-  spec_version: "AHR v0.2 (draft) and draft-sabey-succession-receipts-05 (Informational intent, individual submission)"
+  spec_version: "AHR v0.2 (draft) and draft-sabey-succession-receipts-06 (Informational intent, individual submission)"
   repo: https://github.com/jsabes24/css-succession-receipts
   implementation: >
     Receipts are issued by the CSS engine, which the README describes as
@@ -88,7 +98,7 @@ maintainer:
   mapped_system_maintainer:
     github: jsabes24
     project: jsabes24/css-succession-receipts
-    confirmed_at: "2026-11-04"   # confirmed by the author on PR #240 (comment 6642764426) for 10915e4, on condition of one quote correction, which this revision makes
+    confirmed_at: null   # The author confirmed the version pinned to draft -05 on 2026-11-04 (PR #240, comment 6642764426). The re-pin to -06 is not confirmed yet
   crosswalk_contributor:
     github: aeoess
     author: Tymofii Pidlisnyi
@@ -111,9 +121,10 @@ maintainer:
 # declaring jcs-rfc-8785; "AHR §3 canonical form, JCS-equal within that
 # subset" is accurate." Hence implementation-defined below.
 # Evidence event hashes use a separate concatenation rule (draft Section
-# 4.3) with the payload "in document member order", which is not JCS. At
-# ffd6836, Section 4 step 2 adds that payload strings are escaped as in
-# Section 3 except that <, > and & are written \u003c, \u003e and \u0026.
+# 4.3) with the payload "in document member order", which is not JCS. The
+# spec (Section 4 step 2 at ffd6836) and draft -06 (Section 4.3) add that
+# payload strings are escaped as in the canonical form except that <, > and &
+# are written \u003c, \u003e and \u0026.
 # hash_family: SHA-256 for the receipt hash and every event_hash.
 system_attributes:
   signature_capability: classical
@@ -121,7 +132,7 @@ system_attributes:
   hash_family: sha-256
 
 # Search basis for every no_mapping and false_analog row below: the AHR
-# spec and draft -05 pinned above. Each no_mapping note names them, so the bound
+# spec and draft -06 pinned above. Each no_mapping note names them, so the bound
 # travels with the note when it is quoted. It is a search result, not a
 # claim about the project's capability outside those sources.
 
@@ -152,7 +163,7 @@ signal_types:
       applied are not in the receipt. The author wrote on PR #240 that
       L3 to L5 "are not defined in a public document. The receipt carries
       the label, the criteria are the issuer's, and 'referenced, not
-      carried' is right." (2) Draft -05, Security Considerations: "A
+      carried' is right." (2) Draft -06, Security Considerations: "A
       receipt proves what the issuer recorded, not that the issuer is
       honest." (3) It is scoped to the
       registry: "A receipt does not attest that anything outside the
@@ -215,67 +226,67 @@ signal_types:
   trust_verification:
     canonical: trust_verification
     match: no_mapping
-    notes: "No verification status or grade about an agent in the AHR spec at ffd6836 or draft -05. legitimacy_state grades the evaluation behind a transfer, not the agent."
+    notes: "No verification status or grade about an agent in the AHR spec at ffd6836 or draft -06. legitimacy_state grades the evaluation behind a transfer, not the agent."
 
   behavioral_trust:
     canonical: behavioral_trust
     match: no_mapping
-    notes: "No scored assessment of agent behavior in the AHR spec at ffd6836 or draft -05."
+    notes: "No scored assessment of agent behavior in the AHR spec at ffd6836 or draft -06."
 
   cognitive_attestation:
     canonical: cognitive_attestation
     match: no_mapping
-    notes: "No reasoning commitment in the AHR spec at ffd6836 or draft -05. The repository's seat evidence artifact concerns model output and is out of scope for this file."
+    notes: "No reasoning commitment in the AHR spec at ffd6836 or draft -06. The repository's seat evidence artifact concerns model output and is out of scope for this file."
 
   reasoning_integrity:
     canonical: reasoning_integrity
     match: no_mapping
-    notes: "No attestation about an action's reasoning in the AHR spec at ffd6836 or draft -05."
+    notes: "No attestation about an action's reasoning in the AHR spec at ffd6836 or draft -06."
 
   settlement_witness:
     canonical: settlement_witness
     match: no_mapping
-    notes: "No settlement or payment outcome record in the AHR spec at ffd6836 or draft -05."
+    notes: "No settlement or payment outcome record in the AHR spec at ffd6836 or draft -06."
 
   peer_review:
     canonical: peer_review
     match: no_mapping
-    notes: "No task-completion attestation by a delegating agent in the AHR spec at ffd6836 or draft -05."
+    notes: "No task-completion attestation by a delegating agent in the AHR spec at ffd6836 or draft -06."
 
   job_performance:
     canonical: job_performance
     match: no_mapping
-    notes: "No outcome assessment of completed tasks in the AHR spec at ffd6836 or draft -05."
+    notes: "No outcome assessment of completed tasks in the AHR spec at ffd6836 or draft -06."
 
   completion_ratio:
     canonical: completion_ratio
     match: no_mapping
-    notes: "No aggregate completion metric in the AHR spec at ffd6836 or draft -05."
+    notes: "No aggregate completion metric in the AHR spec at ffd6836 or draft -06."
 
   passport_grade:
     canonical: passport_grade
     match: no_mapping
-    notes: "No graded standing for an agent in the AHR spec at ffd6836 or draft -05."
+    notes: "No graded standing for an agent in the AHR spec at ffd6836 or draft -06."
 
   security_posture:
     canonical: security_posture
     match: no_mapping
-    notes: "No signed posture assessment of an artifact in the AHR spec at ffd6836 or draft -05."
+    notes: "No signed posture assessment of an artifact in the AHR spec at ffd6836 or draft -06."
 
   compliance_risk:
     canonical: compliance_risk
     match: no_mapping
-    notes: "No scored exposure assessment in the AHR spec at ffd6836 or draft -05."
+    notes: "No scored exposure assessment in the AHR spec at ffd6836 or draft -06."
 
   wallet_state:
     canonical: wallet_state
     match: no_mapping
-    notes: "No wallet or on-chain concept in the AHR spec at ffd6836 or draft -05."
+    notes: "No wallet or on-chain concept in the AHR spec at ffd6836 or draft -06."
 
   wallet_intelligence:
     canonical: wallet_intelligence
     match: no_mapping
-    notes: "No wallet or on-chain concept in the AHR spec at ffd6836 or draft -05."
+    notes: "No wallet or on-chain concept in the AHR spec at ffd6836 or draft -06."
 
 # ──────────────────────────────────────────────────────────────
 # DECISION TRAJECTORY
@@ -300,23 +311,26 @@ decision_trajectory:
       false_analog stands", and that "The ledger export is the intended
       artifact for ordered lineage: its audit records link by
       previous_hash, a content hash." The ledger export is not mapped in
-      this file. The author also wrote: "bilateral_receipt and decision_lineage as false_analog
+      this file. A signed export attests that it is complete, which is its
+      signer's claim. Draft -06 (Section 9) says resistance to truncation or
+      rollback "requires externally anchored commitments to the ledger
+      head". The author also wrote: "bilateral_receipt and decision_lineage as false_analog
       are both correct as well."
 
   baseline_revision:
     canonical: baseline_revision
     match: no_mapping
-    notes: "No behavioral baseline in the AHR spec at ffd6836 or draft -05."
+    notes: "No behavioral baseline in the AHR spec at ffd6836 or draft -06."
 
   divergence_signal:
     canonical: divergence_signal
     match: no_mapping
-    notes: "No measured behavioral deviation in the AHR spec at ffd6836 or draft -05."
+    notes: "No measured behavioral deviation in the AHR spec at ffd6836 or draft -06."
 
   trust_velocity:
     canonical: trust_velocity
     match: no_mapping
-    notes: "No trust score and no rate of change in the AHR spec at ffd6836 or draft -05."
+    notes: "No trust score and no rate of change in the AHR spec at ffd6836 or draft -06."
 
 # ──────────────────────────────────────────────────────────────
 # DESCRIPTOR DIMENSIONS
@@ -370,9 +384,9 @@ succession_receipts_specific_terms:
   legitimacy_evaluation: "legitimacy_id recorded by SuccessionApproved, optional legitimacy_state L3, L4 or L5. [approval, authorization_decision]"
   obligation_and_commitment_lineage: "obligations_carried and commitments_carried, sorted UUID lists of what the successor inherits. No vocabulary term covers inherited obligations."
   constitution: "v0.2: genesis_event_hash, amendments_ratified, amendment_head_hash, so a verifier sees 'by which constitution' the transfer was governed. [policy_version, evidence]"
-  ledger_binding: "v0.2: height and event_hash of the final evidence event, the horizon for a completeness check against a ledger export or anchored checkpoint. The receipt alone does not establish completeness. [coverage_and_completeness]"
+  ledger_binding: "v0.2: height and event_hash of the final evidence event, the horizon for a completeness check against a ledger export or anchored checkpoint. The receipt alone does not establish completeness. A signed export attests to it, which is the signer's claim, and an anchored checkpoint adds a commitment to the ledger head made outside the export. [coverage_and_completeness]"
   claim_grounding_both_directions: "Every claim needs a matching evidence event, and every lineage effect in evidence must be declared, so 'a receipt can neither invent nor conceal an effect of the transfer' within the evidence it carries. This checks claims against the embedded evidence. It does not establish completeness against the surrounding ledger or the issuer's honesty. [coverage_and_completeness, evidence]"
-  authorization_binding: "Optional cross-format claim (caid, receipt_hash, format) binding the handoff to a pre-execution authorization receipt. Section 2.1 at ffd6836 names 'EP-AUTHORIZATION-RECEIPT-v1' for the Trust Receipt, matching draft -05 Section 6. Native verification failure, an unverified binding and a demonstrated mismatch are three distinct results. Without the native artifact a verifier reports the binding 'not verified', and Section 4 step 6 says 'a relying party requiring a verified binding MUST NOT accept it as satisfied'. A binding that is only well-formed does not show that the authorization was valid or applies to this handoff. [approval, evidence_attestor]"
+  authorization_binding: "Optional cross-format claim (caid, receipt_hash, format) binding the handoff to a pre-execution authorization receipt. Section 2.1 at ffd6836 names 'EP-AUTHORIZATION-RECEIPT-v1' for the Trust Receipt, matching draft -06 Section 6. Native verification failure, an unverified binding and a demonstrated mismatch are three distinct results. Without the native artifact a verifier reports the binding 'not verified', and Section 4 step 6 says 'a relying party requiring a verified binding MUST NOT accept it as satisfied'. A binding that is only well-formed does not show that the authorization was valid or applies to this handoff. [approval, evidence_attestor]"
   key_id_label: "Issuer-managed label 'deliberately NOT derived from the key'. Rotation adds a mapping and MUST NOT invalidate issued receipts. [signing_key, verifier_trust_policy]"
 
 # ──────────────────────────────────────────────────────────────
