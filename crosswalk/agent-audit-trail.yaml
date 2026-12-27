@@ -3,17 +3,23 @@
 # Agent Audit Trail (AAT) -> Agent Governance Vocabulary
 #
 # Mapped artifact: the AAT audit record and session chain defined in
-#   draft-sharif-agent-audit-trail-11 (datatracker rev 11, posted 2026-11-21)
-#   https://www.ietf.org/archive/id/draft-sharif-agent-audit-trail-11.txt
-#   sha256 377ed33392a8657f936a9bf13dbaaa5efb6bacbabcd8a0d62600248210d5e902
-#   Re-pinned from -09. Sections changed between -09 and -11: 1.3, 3.1,
+#   draft-sharif-agent-audit-trail-12 (datatracker rev 12, posted 2026-12-11)
+#   https://www.ietf.org/archive/id/draft-sharif-agent-audit-trail-12.txt
+#   sha256 c257ba2ec55eee727fa86b3b61728d70385050ddc08ac82939e1765d53209769
+#   Compared with -11 (sha256
+#   377ed33392a8657f936a9bf13dbaaa5efb6bacbabcd8a0d62600248210d5e902) line by
+#   line. Changed: the title and abstract, 6.1 (record_hash defined, a
+#   numeric profile), 8.3 (summary fields of the close record) and
+#   Appendices D and E. The draft states "No wire format, field, or
+#   hash-chain change".
+#   Earlier re-pin from -09. Sections changed between -09 and -11: 1.3, 3.1,
 #   5.2, 7.7 and 16.2, plus new 8.5 and 14.7. -10 was not read separately.
 # Section numbers are given as "§n" and refer to that text. Every quoted
 # definition below is from it.
 #
 # Implementation references, read but not mapped field by field:
 #   razashariff/aat-conformance main @ c8e3d94741148cc662d4c3e86088fe968b33e3f4
-#   (2026-11-01), 184 vectors, runner and reference verifier for -09 (not re-checked against -11), with
+#   (2026-11-01), 184 vectors, runner and reference verifier for -09 (not re-checked against -12), with
 #   SPEC-NOTES.md listing ambiguities the author found while building it.
 #   aat-mcp 0.1.0 on PyPI (razashariff/aat-mcp), described in Appendix E as
 #   covering "record format (Section 3), hash chaining and chain verification
@@ -28,8 +34,8 @@ system:
   name: Agent Audit Trail
   short_name: agent-audit-trail
   home: https://datatracker.ietf.org/doc/draft-sharif-agent-audit-trail/
-  spec: https://www.ietf.org/archive/id/draft-sharif-agent-audit-trail-11.txt
-  spec_version: "draft-sharif-agent-audit-trail-11 (individual Internet-Draft)"
+  spec: https://www.ietf.org/archive/id/draft-sharif-agent-audit-trail-12.txt
+  spec_version: "draft-sharif-agent-audit-trail-12 (individual Internet-Draft)"
   repo: https://github.com/razashariff/aat-conformance
   implementation: "aat-mcp 0.1.0 (PyPI, Python), aat-conformance reference verifier at c8e3d94. Appendix E also lists cyl-castillo/agent-console (export conforming to -08) and Keyorix (design accepted, no implementation)."
   role: >
@@ -63,7 +69,7 @@ maintainer:
 
 # signature_capability: signatures are OPTIONAL ("records MAY include a
 # signature", §6.2), except that independent recorders MUST sign (§5.2,
-# draft-sharif-agent-audit-trail-11.txt:1056-1060). "ES256" is the default and is assumed when sig_alg is
+# draft-sharif-agent-audit-trail-12.txt:1072-1076). "ES256" is the default and is assumed when sig_alg is
 # absent. ML-DSA-65 and Ed25519 are registered, and a hybrid mode carries an
 # ML-DSA-65 signature plus an ES256 signature_classical "produced by two
 # distinct keys" (§3.2, §6.2). classical is declared for the default, and the
@@ -81,9 +87,9 @@ system_attributes:
 
 # Search basis for every no_mapping and false_analog row below:
 #   draft-sharif-agent-audit-trail-09 Sections 1 to 15 read in full, then
-#   -11 compared with -09 section by section at the hash above and every
-#   changed or new section read. Not read: Appendices A to D (example trail, EU AI Act
-#   evidence mapping, implementation notes, change log), the aat-mcp source,
+#   -11 compared with -09 and -12 with -11, and every changed or new section
+#   read. Not read: Appendices A to D (example trail, EU AI Act
+#   evidence mapping, implementation notes, change log, except the -12 entry), the aat-mcp source,
 #   the aat-conformance vectors. A no_mapping row states that these sections
 #   were searched and no corresponding field or record was found. It is not
 #   a claim about the project's capability outside them.
@@ -95,39 +101,38 @@ signal_types:
 
   governance_attestation:
     canonical: governance_attestation
-    internal: "decision record (action_type decision) with record_phase pre_execution, outcome success or denied, and optional action_detail.policy_ref"
+    internal: "Successful authorization decision recorded before execution, with a signature and an identified governing requirement where present"
     match: partial
     evidence: emitted
     source_path: outcome
     notes: >
-      A decision record records a pre-execution authorisation
-      decision (§4.1, draft-sharif-agent-audit-trail-11.txt:948-953).
-      In the draft's words, if the outcome is "denied", "the
-      record proves that the action was evaluated and rejected prior to
-      execution", and a "success" record "proves that an authorisation
-      decision was made before execution" (§4.1). A denied or escalated
-      decision MUST be recorded pre-execution (§4.2), and for high-risk
+      This row covers a record with action_type decision, record_phase
+      pre_execution and outcome success. A denied record is a different
+      assertion, that the action "was evaluated and rejected prior to
+      execution" (§4.1), and it is not mapped here.
+
+      In the draft's words, a success record "proves that an authorisation
+      decision was made before execution" (§4.1,
+      draft-sharif-agent-audit-trail-12.txt:964-969). For high-risk
       systems "two records are expected per action: a pre-execution record
       documenting the authorisation decision, followed by a post-execution
       record documenting the outcome" (§4.3).
 
-      Partial, for four stated reasons. (1) The policy is named by an
+      Partial, for three stated reasons. (1) The policy is named by an
       optional string, policy_ref, "Identifier of the policy or rule that
-      governed this decision" (§7.3, draft-sharif-agent-audit-trail-11.txt:1529-1530).
+      governed this decision" (§7.3, draft-sharif-agent-audit-trail-12.txt:1579-1580).
       The limitation is an absent policy identifier, not an absent digest.
       The canonical definition requires no policy digest (the governance_attestation definition in vocabulary.yaml).
       (2) The signature is optional ("records MAY include a signature", §6.2),
       except that independent recorders MUST sign (§5.2,
-      draft-sharif-agent-audit-trail-11.txt:1056-1060).
+      draft-sharif-agent-audit-trail-12.txt:1072-1076).
       At L0 and L1 the agent may record itself, which
       the draft says "provides weaker evidentiary guarantees because the
       agent could, in principle, omit or alter records of its own actions
       without external detection" (§5.1). (3) The record is the recorder's
       statement of the outcome. Even with platform attestation the draft
       says it does "NOT establish that the application-layer facts asserted
-      in each record are true" (§5.4.1). (4) The row covers success
-      outcomes. A denied record attests that a requirement was not met,
-      which the canonical term does not describe.
+      in each record are true" (§5.4.1).
     issuers_in_production: []
     signed_payload_fields:
       - action_type
@@ -136,7 +141,6 @@ signal_types:
       - outcome
       - record_phase
       - principal.authority_ref
-      - deny_reasons
 
   trust_verification:
     canonical: trust_verification
@@ -193,7 +197,7 @@ signal_types:
       during a post-quantum migration. Under independent recording the
       recorder signs with "its own key, distinct from the agent's key"
       (§5.2). Independent recording does not require the agent's
-      countersignature (§5.2, draft-sharif-agent-audit-trail-11.txt:1051-1060). Neither gives
+      countersignature (§5.2, draft-sharif-agent-audit-trail-12.txt:1067-1076). Neither gives
       the canonical requirement of both parties' signatures over one
       canonicalized preimage. Recorded as false_analog because the
       two-signature shape could be wired up as a bilateral receipt.
@@ -250,47 +254,47 @@ signal_types:
   reasoning_integrity:
     canonical: reasoning_integrity
     match: no_mapping
-    notes: "reasoning_hash (§7.3) commits to a reasoning chain by digest and attests nothing about it. No reasoning attestation found in Sections 1 to 15 of -11."
+    notes: "reasoning_hash (§7.3) commits to a reasoning chain by digest and attests nothing about it. No reasoning attestation found in Sections 1 to 15 of -12."
 
   behavioral_trust:
     canonical: behavioral_trust
     match: no_mapping
-    notes: "risk_score and confidence are per-action values. No scored assessment of agent behavior over time found in Sections 1 to 15 of -11."
+    notes: "risk_score and confidence are per-action values. No scored assessment of agent behavior over time found in Sections 1 to 15 of -12."
 
   job_performance:
     canonical: job_performance
     match: no_mapping
-    notes: "outcome (success, failure, timeout, denied, escalated) is per action. No assessment of completed work found in Sections 1 to 15 of -11."
+    notes: "outcome (success, failure, timeout, denied, escalated) is per action. No assessment of completed work found in Sections 1 to 15 of -12."
 
   peer_review:
     canonical: peer_review
     match: no_mapping
-    notes: "A delegation record (§7.4) is written by the delegating side. No completion attestation signed by the delegator found in Sections 1 to 15 of -11."
+    notes: "A delegation record (§7.4) is written by the delegating side. No completion attestation signed by the delegator found in Sections 1 to 15 of -12."
 
   settlement_witness:
     canonical: settlement_witness
     match: no_mapping
-    notes: "cost_estimate is an \"Estimated cost of the action\" (§3.2). No settlement record found in Sections 1 to 15 of -11."
+    notes: "cost_estimate is an \"Estimated cost of the action\" (§3.2). No settlement record found in Sections 1 to 15 of -12."
 
   security_posture:
     canonical: security_posture
     match: no_mapping
-    notes: "platform_attestation (§3.2, §5.4) carries a RATS attestation result for the recording platform, bound to the chain head. It is not a posture assessment of a published artifact. Nothing closer found in Sections 1 to 15 of -11."
+    notes: "platform_attestation (§3.2, §5.4) carries a RATS attestation result for the recording platform, bound to the chain head. It is not a posture assessment of a published artifact. Nothing closer found in Sections 1 to 15 of -12."
 
   completion_ratio:
     canonical: completion_ratio
     match: no_mapping
-    notes: "No aggregate metric found in Sections 1 to 15 of -11. record_count on the close record (§8.3) counts records, not completions."
+    notes: "No aggregate metric found in Sections 1 to 15 of -12. record_count on the close record (§8.3) counts records, not completions."
 
   wallet_state:
     canonical: wallet_state
     match: no_mapping
-    notes: "No wallet attestation found in Sections 1 to 15 of -11."
+    notes: "No wallet attestation found in Sections 1 to 15 of -12."
 
   wallet_intelligence:
     canonical: wallet_intelligence
     match: no_mapping
-    notes: "No wallet-behavior classification found in Sections 1 to 15 of -11."
+    notes: "No wallet-behavior classification found in Sections 1 to 15 of -12."
 
 # ──────────────────────────────────────────────────────────────
 # DECISION TRAJECTORY
@@ -310,7 +314,7 @@ decision_trajectory:
       this chain, each linked to its predecessor by content hash, which is
       the canonical shape.
 
-      Partial, for three stated reasons. (1) The chain is per session, not
+      Partial, for four stated reasons. (1) The chain is per session, not
       per agent. A Session is "A bounded sequence of agent operations that
       begins with a genesis record and ends with a session close record"
       (§2), and parallel paths "MUST use a separate session_id and the
@@ -322,7 +326,17 @@ decision_trajectory:
       filters by action_type. (3) "A bare hash chain proves that no interior record was
       altered; it cannot, by itself, prove that records were not removed
       from the tail" (§6.3 step 10). The draft bounds the tail with the
-      close record, heartbeats and external anchors.
+      close record, heartbeats and external anchors. -12 adds that the close
+      record's count and duration count as evidence only when that record is
+      signed or externally anchored (§8.3). An integrity protected close
+      record is still not evidence that the session is complete. A verifier
+      "MUST NOT infer session completeness from "record_count" alone"
+      (§8.3). (4) The vocabulary requires a baseline_revision annotation on
+      this term, and no field found gives one for every decision.
+      policy_ref is optional and identifies a policy or rule (§7.3).
+      trust_assignment.policy_version is the version of the policy that
+      assigns trust levels, and that object is optional unless the level
+      was downgraded (§3.2).
 
       authorization_record_id (§4.3, §7.3) links a post-execution record to
       the pre-execution record that authorised it by record_id, not by hash.
@@ -337,7 +351,7 @@ decision_trajectory:
       baseline for the session" (§8.1), and trust_assignment.policy_version
       names the classification policy (§3.2). Both are configuration or
       policy identifiers, not a behavioral baseline that a decision was
-      evaluated against. Nothing closer found in Sections 1 to 15 of -11.
+      evaluated against. Nothing closer found in Sections 1 to 15 of -12.
 
   divergence_signal:
     canonical: divergence_signal
@@ -347,12 +361,12 @@ decision_trajectory:
       larger value indicates a decision more robust to numeric
       perturbation" (§13.3). It measures numeric robustness of one decision,
       not deviation from a behavioral baseline. Nothing closer found in
-      Sections 1 to 15 of -11.
+      Sections 1 to 15 of -12.
 
   trust_velocity:
     canonical: trust_velocity
     match: no_mapping
-    notes: "A lifecycle event trust_level_change exists (§7.7). No rate of change in trust found in Sections 1 to 15 of -11."
+    notes: "A lifecycle event trust_level_change exists (§7.7). No rate of change in trust found in Sections 1 to 15 of -12."
 
 # ──────────────────────────────────────────────────────────────
 # DESCRIPTOR DIMENSIONS
@@ -418,7 +432,7 @@ agent_audit_trail_specific_terms:
   trust_assignment: "Records which classifier assigned a trust level under which policy version, and whether the action was downgraded below its fail-safe default, so a downgrade is \"a tamper-evident, attributable event rather than a silent omission\" (§5.3). [authority]"
   principal: "The immediate authorizing party with an authority_ref to the grant, delegation record or external grant identifier. authority_ref is null when no authorization artifact exists (§3.1). At L2 and above authority_ref \"MUST be non-null\" and must reference an artifact signed by a key distinct from the agent's, because \"at L2 and above an agent cannot attest to its own authority\" (§3.1). The draft does not say how a verifier resolves the reference. [authority, delegation]"
   absence_evidence: "sequence_number, heartbeat records at a declared heartbeat_interval_s, the session close record and externally anchored chain heads, which together bound tail truncation and recorder silence (§3.2, §6.3 steps 9 and 10, §8.3, §8.4). These bound silence but do not support reasoning about absence, which needs a completeness statement (§8.5). [coverage_and_completeness]"
-  completeness_statement: "A chained lifecycle record (event completeness_statement, §7.7) in which a recorder or log custodian asserts that, for a declared scope of agent_ids, session_ids and a timestamp interval, its log holds every record it produced, as of a declared as_of instant, with record_count and a Merkle set_digest over the in-scope records (§8.5). Absence of a record is evidence of non-occurrence only inside the scope and up to as_of of a statement that verifies, and the statement is \"an assertion by its signer, not a property the format can make true\" (§8.5). A later record inside the scope that chains to the same custodian falsifies it (§14.7). The claim covers records the custodian produced, not actions that occurred unrecorded. Whether a record belongs to the scope is decided by its own timestamp field, so the falsification rests on a value the custodian writes; external_timestamp binds the statement's time, not each record's (§3.2, §14.7). Optional: the draft says a custodian MAY emit one. [coverage_and_completeness]"
+  completeness_statement: "A chained lifecycle record (event completeness_statement, §7.7) in which a recorder or log custodian asserts that, for a declared scope of agent_ids, session_ids and a timestamp interval, its log holds every record it produced, as of a declared as_of instant, with record_count and a Merkle set_digest over the in-scope records (§8.5). The draft calls absence \"evidence of non-occurrence only within the scope and up to the 'as_of' instant\" of a statement that verifies, and calls the statement \"an assertion by its signer, not a property the format can make true\" (§8.5). It is read narrowly here. A verified completeness statement supports reasoning about missing records within its declared scope and time boundary, subject to trust in the recorder. It does not independently establish that an unrecorded action did not occur. A later record inside the scope that chains to the same custodian falsifies it (§14.7). The claim covers records the custodian produced, not actions that occurred unrecorded. Whether a record belongs to the scope is decided by its own timestamp field, so the falsification rests on a value the custodian writes; external_timestamp binds the statement's time, not each record's (§3.2, §14.7). Optional: the draft says a custodian MAY emit one. [coverage_and_completeness]"
   tombstone: "A record that replaces a deleted record's content while preserving the hash chain, with content_fingerprint proving prior existence after erasure (§2, §3.2, §9.3). [evidence]"
   attestation_closure: "A decision may be marked reproducible only when weights, tokenizer, chat template, engine build, decoding configuration, numeric environment and input are all digested or pinned (§13.6). [evidence]"
 
@@ -448,7 +462,7 @@ open_questions:
     topic: governance_attestation
     question: >
       Is policy_ref meant to stay optional (§7.3,
-      draft-sharif-agent-audit-trail-11.txt:1529-1530), or should the governing
+      draft-sharif-agent-audit-trail-12.txt:1579-1580), or should the governing
       policy always be identified? Requiring the identifier would address
       the first partial reason in the governance_attestation row.
   - id: 4
@@ -469,7 +483,7 @@ open_questions:
 
 # Not raised here: the ambiguities the author already lists in
 # aat-conformance SPEC-NOTES.md at c8e3d94 (N1 to N14, among them attestation
-# binding at genesis, record_hash undefined, heartbeat and record_deleted
+# binding at genesis, record_hash undefined (-12 defines it in §6.1), heartbeat and record_deleted
 # missing from the §7.7 list (-11 adds heartbeat and completeness_statement to
 # that list; record_deleted is still absent from it), tombstone shape, ML-DSA thumbprints, and
 # consequential actions not being machine-identifiable). This crosswalk
