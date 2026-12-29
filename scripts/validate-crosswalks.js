@@ -8,7 +8,7 @@
 const fs = require('fs')
 const path = require('path')
 const yaml = require('js-yaml')
-const { normalizeDoc, rawMatch, aliasesFromVocab } = require('./match-types')
+const { normalizeDoc, normalizeMatch, rawMatch, aliasesFromVocab } = require('./match-types')
 
 // Optional positional argument: validate a different tree with THIS validator's
 // rules (used by the trusted CI job to run base-branch code against PR data).
@@ -157,7 +157,7 @@ function validateSystemAttributes(doc, file) {
   const attrs = doc.system_attributes
   if (!attrs || typeof attrs !== 'object') return
   for (const [attrName, value] of Object.entries(attrs)) {
-    const allowed = systemAttributeEnums[attrName]
+    const allowed = Object.prototype.hasOwnProperty.call(systemAttributeEnums, attrName) ? systemAttributeEnums[attrName] : null
     if (!allowed) {
       warn(file, `system_attributes.${attrName}: unknown attribute (canonical: ${Object.keys(systemAttributeEnums).join(', ')})`)
       continue
@@ -172,6 +172,119 @@ function validateSystemAttributes(doc, file) {
   }
 }
 
+// record_profiles (proposed, #253 and #256): optional top-level list naming
+// records whose system attributes differ from the system_attributes values.
+// Fail closed on shape, because a verifier selects records by these values.
+const RECORD_PROFILE_SELECTORS = ['record_type', 'format_version']
+const own = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k)
+function validateRecordProfiles(doc, file) {
+  if (!doc || typeof doc !== 'object' || !own(doc, 'record_profiles')) return
+  const list = doc.record_profiles
+  if (!Array.isArray(list)) {
+    err(file, 'record_profiles: must be a list of entries (use [] to state that every record has the system_attributes values)')
+    return
+  }
+  // With record_profiles present, unmatched records take the system_attributes
+  // values, so those values are checked strictly here, on every format.
+  const sa = doc.system_attributes
+  let defaults = {}
+  if (own(doc, 'system_attributes')) {
+    if (!sa || typeof sa !== 'object' || Array.isArray(sa)) {
+      err(file, 'system_attributes: must be a mapping when record_profiles is present')
+    } else {
+      defaults = sa
+      for (const k of Object.keys(sa)) {
+        if (!own(systemAttributeEnums, k)) {
+          err(file, `system_attributes.${k}: not a system attribute, and record_profiles relies on these values (allowed: ${Object.keys(systemAttributeEnums).join(', ')})`)
+        } else if (typeof sa[k] !== 'string' || !systemAttributeEnums[k].has(sa[k])) {
+          err(file, `system_attributes.${k}: must be one string value from the vocabulary when record_profiles is present (allowed: ${[...systemAttributeEnums[k]].join(', ')})`)
+        }
+      }
+    }
+  }
+  const seen = new Set()
+  const kinds = new Set()
+  list.forEach((entry, i) => {
+    const at = `record_profiles[${i}]`
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      err(file, `${at}: must be a mapping`)
+      return
+    }
+    const selectors = RECORD_PROFILE_SELECTORS.filter(k => own(entry, k))
+    if (selectors.length !== 1) {
+      err(file, `${at}: must name exactly one of ${RECORD_PROFILE_SELECTORS.join(', ')} (found ${selectors.length})`)
+    } else {
+      const sel = selectors[0]
+      kinds.add(sel)
+      const v = entry[sel]
+      if (typeof v !== 'string' || v.trim().length === 0) {
+        err(file, `${at}.${sel}: must be a non-empty string`)
+      } else {
+        const key = `${sel}:${v.trim()}`
+        if (seen.has(key)) err(file, `${at}: duplicate ${sel} "${v.trim()}"`)
+        seen.add(key)
+      }
+    }
+    const attrKeys = Object.keys(entry).filter(k => !RECORD_PROFILE_SELECTORS.includes(k))
+    if (attrKeys.length === 0) err(file, `${at}: must set at least one system attribute`)
+    for (const k of attrKeys) {
+      if (!own(systemAttributeEnums, k)) {
+        err(file, `${at}.${k}: not a system attribute (allowed: ${Object.keys(systemAttributeEnums).join(', ')})`)
+        continue
+      }
+      const allowed = systemAttributeEnums[k]
+      if (typeof entry[k] !== 'string' || !allowed.has(entry[k])) {
+        err(file, `${at}.${k}: "${entry[k]}" not in vocabulary (allowed: ${[...allowed].join(', ')})`)
+        continue
+      }
+      if (own(defaults, k) && defaults[k] === entry[k]) warn(file, `${at}.${k}: same value as system_attributes, so the entry changes nothing`)
+    }
+  })
+  if (kinds.size > 1) {
+    err(file, 'record_profiles: entries mix record_type and format_version, so one record could match two entries. Use one kind of selector per crosswalk.')
+  }
+}
+
+// Issue #107: pairwise records are claims about two systems, not standard
+// vocabulary-to-system mappings. Validate their own structure fail-closed.
+function validatePairwiseComposition(doc, file) {
+  const record = v => v !== null && typeof v === 'object' && !Array.isArray(v)
+  const present = v => typeof v === 'string' && v.trim().length > 0
+  const required = ['crosswalk_type', 'source_system', 'target_system',
+    'normative_status', 'concurrence', 'composition_boundary', 'mappings']
+  for (const key of required) {
+    if (doc[key] === undefined || doc[key] === null) err(file, `pairwise_composition missing ${key}`)
+  }
+  if (!present(doc.source_system) || !present(doc.target_system)) {
+    err(file, 'pairwise_composition source_system and target_system must be nonempty strings')
+  } else if (doc.source_system === doc.target_system) {
+    err(file, 'pairwise_composition requires distinct source and target systems')
+  }
+  if (doc.normative_status !== 'non_normative') err(file, 'pairwise_composition normative_status must be non_normative')
+  if (!record(doc.composition_boundary) || Object.keys(doc.composition_boundary).length === 0) {
+    err(file, 'pairwise_composition requires a nonempty composition_boundary object')
+  }
+  if (!record(doc.concurrence)) {
+    err(file, 'pairwise_composition requires concurrence object')
+  } else {
+    for (const side of ['aps_side', 'acta_side']) {
+      const part = doc.concurrence[side]
+      if (!record(part) || !present(part.status)) err(file, `concurrence.${side}.status required`)
+      else if (part.status === 'pending') err(file, `concurrence.${side}.status cannot be pending`)
+      else if (!['authored', 'concurred', 'approved'].includes(part.status)) err(file, `concurrence.${side}.status unsupported: ${part.status}`)
+    }
+  }
+  if (!Array.isArray(doc.mappings) || doc.mappings.length === 0) {
+    err(file, 'pairwise_composition mappings must be a nonempty array')
+  } else {
+    const allowed = new Set([...canonicalMatchTypes, 'divergent'])
+    doc.mappings.forEach((row, i) => {
+      if (!record(row)) err(file, `mappings[${i}] must be an object`)
+      else if (!allowed.has(normalizeMatch(row.match_type, matchAliases))) err(file, `mappings[${i}].match_type invalid: ${String(row.match_type)}`)
+    })
+  }
+}
+
 function validateSystem(doc, file) {
   const sys = doc.system
   if (!sys) { err(file, 'missing `system` block'); return }
@@ -181,9 +294,9 @@ function validateSystem(doc, file) {
 }
 
 // domain_incubation files are silent-skipped from strict signal_types
-// checks but carry their own gates: a required verified_at date field
-// and a 90-day sunset measured from that date. Promotion to a standard
-// crosswalk_type or deletion is required before sunset.
+// checks. This validator enforces the verified_at field and the 90-day
+// expiry measured from it. Renewal needs a reviewed re-verification of
+// every system under CONTRIBUTING Gate 3, which is not machine-checked.
 const DOMAIN_INCUBATION_SUNSET_MS = 90 * 24 * 60 * 60 * 1000
 
 function validateDomainIncubation(doc, file) {
@@ -220,7 +333,7 @@ function validateDomainIncubation(doc, file) {
     }
     if (bad) return
     if (earliestMs + DOMAIN_INCUBATION_SUNSET_MS < Date.now()) {
-      err(file, 'file is past 90-day sunset; re-verify or promote (oldest per-system verified_at)')
+      err(file, 'file is past 90-day sunset; re-verify every system (CONTRIBUTING Gate 3), promote, or delete (oldest per-system verified_at)')
     }
     return
   }
@@ -232,7 +345,7 @@ function validateDomainIncubation(doc, file) {
     return
   }
   if (verifiedMs + DOMAIN_INCUBATION_SUNSET_MS < Date.now()) {
-    err(file, 'file is past 90-day sunset; re-verify or promote')
+    err(file, 'file is past 90-day sunset; re-verify (CONTRIBUTING Gate 3), promote, or delete')
   }
 }
 
@@ -378,6 +491,222 @@ function validateSignalTypes(doc, file) {
   }
 }
 
+// replay_class assessment marker (#267). The two keys annotate a replay_class
+// value in the same descriptor block; they are not dimensions.
+//   A. replay_class decision_replay or fingerprint_only (string, or a list
+//      containing one) requires replay_class_assessment. This is an error once
+//      the loaded vocabulary.yaml has an own key
+//      descriptor_dimensions.replay_class.criteria_revision, and a warning while
+//      it has none. The trusted CI job runs the base branch's validator against
+//      the PR's vocabulary.yaml, so a PR that adds criteria_revision is held to
+//      the error form by trusted code: every declaration must carry the marker.
+//      A criteria_revision that is present but not a non-empty string matching
+//      REPLAY_REVISION_PATTERN is itself an error on vocabulary.yaml, and Rule A
+//      stays strict: a malformed revision must not fall back to warnings.
+//      Rule A is also strict when the validator's own root (the base branch
+//      in CI) has a valid criteria_revision; the PR's vocabulary.yaml then
+//      must keep a valid one (see BASE_VOCAB_PATH below).
+//   B. replay_class_assessment is "unassessed" or exactly the vocabulary's
+//      descriptor_dimensions.replay_class.criteria_revision.
+//   C. Any value other than "unassessed" requires replay_class_assessment_ref,
+//      a string starting with https://.
+//   D. Either key in a block with no replay_class, or with only full_replay or
+//      no_replay, annotates nothing and is an error.
+const REPLAY_ASSESSMENT_KEYS = new Set(['replay_class_assessment', 'replay_class_assessment_ref'])
+const REPLAY_ASSESSED_CLASSES = new Set(['decision_replay', 'fingerprint_only'])
+const REPLAY_UNASSESSED = 'unassessed'
+const REPLAY_REVISION_PATTERN = /^[a-z0-9][a-z0-9.-]*$/
+const replayClassDef = (vocab.descriptor_dimensions || {}).replay_class
+const replayRevisionPresent = !!replayClassDef && typeof replayClassDef === 'object' && own(replayClassDef, 'criteria_revision')
+const replayRevisionRaw = replayRevisionPresent ? replayClassDef.criteria_revision : undefined
+const replayRevisionValid = typeof replayRevisionRaw === 'string' && REPLAY_REVISION_PATTERN.test(replayRevisionRaw)
+// The revision Rule B accepts; null when absent or malformed, so a malformed
+// value is never an allowed marker.
+const replayCriteriaRevision = replayRevisionValid ? replayRevisionRaw : null
+if (replayRevisionPresent && !replayRevisionValid) {
+  err(VOCAB_PATH, `descriptor_dimensions.replay_class.criteria_revision: must be a non-empty string matching ${REPLAY_REVISION_PATTERN}, got ${JSON.stringify(replayRevisionRaw)}; Rule A is strict for this run`)
+}
+// The base switch. In CI the validator runs from the base branch checkout
+// against the PR's data root, so its own repository root holds the base
+// branch's vocabulary.yaml. Once the base has a valid criteria_revision, PR
+// data cannot switch Rule A back to warnings by deleting, renaming or breaking
+// the key: that is an error, and Rule A stays strict. A PR that changes the
+// revision to another valid string is a reviewed vocabulary change and is
+// allowed; Rule B then accepts the PR's value. When the data root is the
+// validator's own root (a local run) there is no separate base and this is a
+// no-op.
+const BASE_VOCAB_PATH = path.join(__dirname, '..', 'vocabulary.yaml')
+function readBaseReplayRevision() {
+  if (!fs.existsSync(BASE_VOCAB_PATH)) return null
+  if (fs.realpathSync(BASE_VOCAB_PATH) === fs.realpathSync(VOCAB_PATH)) return null
+  let base
+  try {
+    base = yaml.load(fs.readFileSync(BASE_VOCAB_PATH, 'utf8'))
+  } catch (e) {
+    console.log(`FAIL: base vocabulary.yaml (${BASE_VOCAB_PATH}) does not parse: ${e.message}`)
+    process.exit(1)
+  }
+  const def = base && typeof base === 'object' ? (base.descriptor_dimensions || {}).replay_class : undefined
+  const rev = def && typeof def === 'object' && own(def, 'criteria_revision') ? def.criteria_revision : undefined
+  return typeof rev === 'string' && REPLAY_REVISION_PATTERN.test(rev) ? rev : null
+}
+const baseReplayRevision = readBaseReplayRevision()
+if (baseReplayRevision !== null && !replayRevisionValid) {
+  err(VOCAB_PATH, `descriptor_dimensions.replay_class.criteria_revision: criteria_revision was ${JSON.stringify(baseReplayRevision)} on the base branch and is missing or malformed here; Rule A is strict for this run`)
+}
+const replayStrict = replayRevisionPresent || baseReplayRevision !== null
+const reportMissingReplayMarker = (file, msg) => (replayStrict ? err : warn)(file, msg)
+
+function checkReplayAssessment(block, file, dotPathPrefix) {
+  if (!block || typeof block !== 'object' || Array.isArray(block)) return
+  const hasAssessment = own(block, 'replay_class_assessment')
+  const hasRef = own(block, 'replay_class_assessment_ref')
+  const rc = own(block, 'replay_class') ? block.replay_class : undefined
+  const rcValues = rc === undefined ? [] : (Array.isArray(rc) ? rc : [rc])
+  const assessed = rcValues.some(v => typeof v === 'string' && REPLAY_ASSESSED_CLASSES.has(v))
+  if (!assessed) {
+    // Rule D
+    for (const k of ['replay_class_assessment', 'replay_class_assessment_ref']) {
+      if (!own(block, k)) continue
+      err(file, `${dotPathPrefix}.${k}: ${rc === undefined ? 'no replay_class in this block' : `replay_class is ${JSON.stringify(rc)}`}, so this key annotates nothing (it applies only beside decision_replay or fingerprint_only)`)
+    }
+    return
+  }
+  if (!hasAssessment) {
+    // Rule A
+    reportMissingReplayMarker(file, `${dotPathPrefix}.replay_class: ${JSON.stringify(rc)} requires replay_class_assessment ("${REPLAY_UNASSESSED}"${replayCriteriaRevision ? ` or "${replayCriteriaRevision}"` : ''})${replayStrict ? '' : '; a warning until vocabulary.yaml defines descriptor_dimensions.replay_class.criteria_revision, an error after'}`)
+    if (hasRef) err(file, `${dotPathPrefix}.replay_class_assessment_ref: present without replay_class_assessment`)
+    return
+  }
+  const a = block.replay_class_assessment
+  // Rule B
+  const allowedValues = [REPLAY_UNASSESSED].concat(replayCriteriaRevision ? [replayCriteriaRevision] : [])
+  if (typeof a !== 'string' || !allowedValues.includes(a)) {
+    err(file, `${dotPathPrefix}.replay_class_assessment: ${JSON.stringify(a)} is not allowed (allowed: ${allowedValues.join(', ')}; the revision is descriptor_dimensions.replay_class.criteria_revision in vocabulary.yaml)`)
+  }
+  // Rule C
+  if (a !== REPLAY_UNASSESSED) {
+    const ref = block.replay_class_assessment_ref
+    if (!hasRef) {
+      err(file, `${dotPathPrefix}.replay_class_assessment_ref: required when replay_class_assessment is not "${REPLAY_UNASSESSED}" (a https:// link to the review)`)
+    } else if (typeof ref !== 'string' || !ref.startsWith('https://')) {
+      err(file, `${dotPathPrefix}.replay_class_assessment_ref: must be a string starting with https://, got ${JSON.stringify(ref)}`)
+    }
+  }
+}
+
+// Apply checkReplayAssessment by walking the whole document: every object and
+// array at any depth, on every crosswalk format (standard, alternative,
+// pairwise, incubation, reverse, A2A signals). Every object with an own
+// replay_class key is checked; every object with a marker key and no
+// replay_class gets Rule D. A location-based visitor missed declarations in
+// shapes it did not list (descriptor blocks inside arrays, per-signal blocks
+// two levels deep, A2A signals.<key>.descriptor_dimensions), so no location is
+// trusted to be the only one.
+// Shape rule, an error in both modes: a replay_class value is a string or a
+// flat list of strings. A nested list, object, number or null would otherwise
+// carry a class past Rule A.
+// vocabulary.yaml is walked whole, the same way, with two exemptions for its
+// top-level descriptor_dimensions, which holds dimension definitions: the
+// definition descriptor_dimensions.replay_class is exempt from the shape rule,
+// and neither descriptor_dimensions itself (its replay_class key is that
+// definition) nor the descriptor_dimensions.<dim> objects are declarations.
+// Everything else, including deeper levels, is walked, so a declaration moved
+// out of signal_types (to decision_trajectory, extra, anywhere) is still
+// checked.
+function replayClassShapeOk(rc) {
+  if (typeof rc === 'string') return true
+  return Array.isArray(rc) && rc.every(v => typeof v === 'string')
+}
+
+// Display form of a structural path, for messages only. Plain keys and array
+// indices are joined with dots; any other key (empty, or containing a dot,
+// bracket, quote or space) is written as ["..."], so two different paths never
+// print the same. No decision reads this string: the definitions exemption
+// below compares the path array itself.
+const PLAIN_PATH_KEY = /^[A-Za-z0-9_-]+$/
+function formatReplayPath(segments) {
+  let out = ''
+  for (const seg of segments) {
+    if (typeof seg === 'number') out += out === '' ? String(seg) : `.${seg}`
+    else if (PLAIN_PATH_KEY.test(seg)) out += out === '' ? seg : `.${seg}`
+    else out += `[${JSON.stringify(seg)}]`
+  }
+  return out
+}
+
+function validateReplayAssessments(doc, file, { isVocabulary = false } = {}) {
+  const ancestors = new Set()
+  // segments: the structural path from the document root, string keys for
+  // mapping entries and numbers for array indices.
+  const walk = (node, segments) => {
+    if (!node || typeof node !== 'object' || ancestors.has(node)) return
+    ancestors.add(node)
+    if (Array.isArray(node)) {
+      node.forEach((item, i) => walk(item, segments.concat([i])))
+    } else {
+      // vocabulary.yaml: the object that is the root mapping's own
+      // descriptor_dimensions value holds the replay_class definition, and its
+      // direct children are dimension definitions. Decided on the path array
+      // (length 1 or 2, first segment the string key descriptor_dimensions at
+      // the root), never on a joined string: a root key "" or
+      // "descriptor_dimensions.example" must not alias these locations.
+      const underDefinitions = isVocabulary && segments[0] === 'descriptor_dimensions'
+      const isDefinitions = underDefinitions && segments.length === 1
+      const isDimensionDef = underDefinitions && segments.length === 2
+      const hasRc = own(node, 'replay_class')
+      const at = formatReplayPath(segments)
+      if (hasRc && !isDefinitions && !replayClassShapeOk(node.replay_class)) {
+        err(file, `${formatReplayPath(segments.concat(['replay_class']))}: must be a string or a flat list of strings, got ${JSON.stringify(node.replay_class)}`)
+      }
+      if (!isDefinitions && !isDimensionDef && (hasRc || own(node, 'replay_class_assessment') || own(node, 'replay_class_assessment_ref'))) {
+        checkReplayAssessment(node, file, at)
+      }
+      for (const [k, v] of Object.entries(node)) walk(v, segments.concat([k]))
+    }
+    ancestors.delete(node)
+  }
+  walk(doc, [])
+}
+
+// Prose annotations that may sit beside descriptor values: `note`, `notes`,
+// `<dimension>_notes` and `note_<anything>`. Every other key in a descriptor
+// block is expected to name a dimension in vocabulary.yaml.
+function isDescriptorNoteKey(name) {
+  return name === 'note' || name === 'notes' || name.endsWith('_notes') || name.startsWith('note_')
+}
+
+// `<prefix>_notes` must point at a real dimension: either its full name
+// (replay_class_notes) or its name without the last word (replay_notes), the
+// short form merged crosswalks use. A misspelled prefix (replay_clas_notes)
+// would otherwise pass as prose.
+function notesPrefixIsKnown(name) {
+  if (!name.endsWith('_notes')) return true
+  const prefix = name.slice(0, -'_notes'.length)
+  return Object.keys(descriptorEnums).some(dim =>
+    dim === prefix || dim.slice(0, dim.lastIndexOf('_')) === prefix)
+}
+
+// Every value any descriptor dimension allows, to catch a value written into
+// a prose key by mistake (replay_class_notes: decision_replay).
+function isDescriptorEnumValue(text) {
+  const t = text.trim()
+  return Object.values(descriptorEnums).some(allowed => allowed.has(t))
+}
+
+// A prose key is checked for the three mistakes that would hide a descriptor:
+// a non-text value, a `_notes` prefix that names no dimension, and a descriptor
+// value written as the whole note.
+function checkDescriptorNote(name, value, file, dotPath) {
+  if (typeof value !== 'string') {
+    err(file, `${dotPath}: a note must be prose text, got ${Array.isArray(value) ? 'array' : typeof value}`)
+  } else if (!notesPrefixIsKnown(name)) {
+    err(file, `${dotPath}: "${name.slice(0, -'_notes'.length)}" is not a descriptor dimension or its short form, so this note annotates nothing`)
+  } else if (isDescriptorEnumValue(value)) {
+    err(file, `${dotPath}: holds the descriptor value "${value.trim()}" as prose, so no dimension is set. Put the value under its dimension key.`)
+  }
+}
+
 // Validate a single descriptor block of shape { dim_name: value | [values] }.
 // dotPathPrefix is the dotted path used in diagnostic messages — keeps the
 // existing message format on the top-level nested-per-signal path while
@@ -386,17 +715,29 @@ function validateSignalTypes(doc, file) {
 function validateDescriptorBlock(block, file, dotPathPrefix) {
   if (!block || typeof block !== 'object') return
   for (const [dimName, value] of Object.entries(block)) {
-    if (dimName.endsWith('_notes')) continue
+    if (isDescriptorNoteKey(dimName)) {
+      checkDescriptorNote(dimName, value, file, `${dotPathPrefix}.${dimName}`)
+      continue
+    }
+    // Checked by validateReplayAssessments, which runs on every format.
+    if (REPLAY_ASSESSMENT_KEYS.has(dimName)) continue
     const allowed = descriptorEnums[dimName]
-    if (!allowed) continue
+    if (!allowed) {
+      // A misspelled dimension used to pass silently, because nothing read it.
+      err(file, `${dotPathPrefix}.${dimName}: not a descriptor dimension in vocabulary.yaml (known: ${Object.keys(descriptorEnums).join(', ')}). Prose beside a value goes in a key named notes, <dimension>_notes or note_<name>.`)
+      continue
+    }
     const values = Array.isArray(value) ? value : [value]
     for (const v of values) {
-      if (typeof v !== 'string') continue
+      if (typeof v !== 'string') {
+        err(file, `${dotPathPrefix}.${dimName}: values must be strings from the vocabulary, got ${v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v}`)
+        continue
+      }
       if (allowed.has(v)) continue
       const dotPath = `${dotPathPrefix}.${dimName}`
       const override = isLegacyOverride(file, dotPath, v)
       if (override) {
-        warn(file, `${dotPath}: deprecated value "${v}" — ${override.note} See https://github.com/aeoess/agent-governance-vocabulary/issues/${override.resolution_issue}.`)
+        warn(file, `${dotPath}: deprecated value "${v}" — ${override.note} See https://github.com/NOSAI-Federation/agent-governance-vocabulary/issues/${override.resolution_issue}.`)
       } else {
         err(file, `${dotPath}: "${v}" not in vocabulary (allowed: ${[...allowed].join(', ')})`)
       }
@@ -412,14 +753,16 @@ function validateDescriptorBlock(block, file, dotPathPrefix) {
 //   mixed  — both appear in one block
 //   empty  — nothing to classify
 //
-// `*_notes` keys are prose annotations that occur in both shapes and are
-// already skipped by validateDescriptorBlock, so they do not vote on shape.
-// Counting them would make an annotated nested block look mixed.
+// Prose keys (see isDescriptorNoteKey) occur in both shapes and do not vote on
+// shape. Counting them would make an annotated nested block look mixed. They
+// are checked on their own: inside validateDescriptorBlock for a flat block,
+// and by validateDescriptors for a nested or note-only block.
 function classifyDescriptorShape(dims) {
   let nested = 0
   let flat = 0
   for (const [key, value] of Object.entries(dims)) {
-    if (key.endsWith('_notes')) continue
+    if (isDescriptorNoteKey(key)) continue
+    if (REPLAY_ASSESSMENT_KEYS.has(key)) continue
     if (value && typeof value === 'object' && !Array.isArray(value)) nested++
     else flat++
   }
@@ -457,8 +800,16 @@ function validateDescriptors(doc, file) {
       validateDescriptorBlock(dims, file, 'descriptor_dimensions')
     } else if (shape === 'nested') {
       for (const [sigKey, dimBlock] of Object.entries(dims)) {
+        if (isDescriptorNoteKey(sigKey)) continue
         if (!dimBlock || typeof dimBlock !== 'object') continue
         validateDescriptorBlock(dimBlock, file, `descriptor_dimensions.${sigKey}`)
+      }
+    }
+    // Top-level prose keys beside per-signal blocks, or in a block that holds
+    // only prose, are not reached by the walks above.
+    if (shape === 'nested' || shape === 'empty') {
+      for (const [key, value] of Object.entries(dims)) {
+        if (isDescriptorNoteKey(key)) checkDescriptorNote(key, value, file, `descriptor_dimensions.${key}`)
       }
     }
   }
@@ -545,6 +896,57 @@ function validateReverify(node, file, dotPath) {
   }
 }
 
+// Alternative registry shapes have their own explicit structural contracts.
+// No semantic concurrence or third-party endorsement is inferred.
+function validateAlternativeCrosswalk(doc, file) {
+  // Recognize registered alternative schemas without relying on required fields:
+  // removing issuer, vocabulary_ref, or mappings must never downgrade an ERROR
+  // to an unrecognized-format warning.
+  const relative = path.relative(ROOT, file).split(path.sep).join('/')
+  const schema = relative === 'crosswalk/a2a.yaml' ? 'a2a'
+    : relative === 'crosswalk/satp/behavioral-trust.yaml' ? 'satp'
+    : relative === 'crosswalk/logpose.yaml' ? 'mapping'
+    : null
+  const record = v => v !== null && typeof v === 'object' && !Array.isArray(v)
+  const present = v => typeof v === 'string' && v.trim().length > 0
+  if (schema === 'mapping' || (!schema && Object.hasOwn(doc, 'mappings'))) {
+    if (!Array.isArray(doc.mappings)) { err(file, 'alternative mappings must be an array'); return true }
+    if (!(present(doc.system) || (record(doc.system) && present(doc.system.name)))) err(file, 'alternative mapping requires system identity')
+    if (!doc.mappings.length) err(file, 'alternative mappings must be nonempty')
+    doc.mappings.forEach((row, i) => {
+      if (!record(row)) { err(file, `mappings[${i}] must be an object`); return }
+      if (!present(row.canonical)) err(file, `mappings[${i}].canonical required`)
+      if (!present(row.internal)) err(file, `mappings[${i}].internal required`)
+      if (!canonicalMatchTypes.has(normalizeMatch(row.match, matchAliases))) {
+        err(file, `mappings[${i}].match invalid: ${String(row.match)}`)
+      }
+    })
+    return true
+  }
+  if (schema === 'a2a' || (!schema && Object.hasOwn(doc, 'signals'))) {
+    if (!present(doc.issuer)) err(file, 'A2A issuer required')
+    if (!record(doc.signals)) { err(file, 'A2A signals must be an object'); return true }
+    if (!Object.keys(doc.signals).length) err(file, 'A2A signals must be nonempty')
+    for (const [key, row] of Object.entries(doc.signals)) {
+      if (!canonicalSignalTypes.has(key)) err(file, `signals.${key}: unknown canonical signal`)
+      if (!record(row) || row.a2a_canonical_value !== key || !present(row.a2a_field)) {
+        err(file, `signals.${key}: requires matching a2a_canonical_value and a2a_field`)
+      }
+    }
+    return true
+  }
+  if (schema === 'satp' || (!schema && Object.hasOwn(doc, 'field_mappings'))) {
+    if (!present(doc.vocabulary_ref)) err(file, 'SATP vocabulary_ref required')
+    if (!record(doc.field_mappings)) { err(file, 'SATP field_mappings must be an object'); return true }
+    if (!Object.keys(doc.field_mappings).length) err(file, 'SATP field_mappings must be nonempty')
+    for (const [key, value] of Object.entries(doc.field_mappings)) {
+      if (!present(key) || !present(value)) err(file, `field_mappings.${key}: requires nonempty field path`)
+    }
+    return true
+  }
+  return false
+}
+
 function validateFile(file) {
   const contained = containmentError(file)
   if (contained) {
@@ -575,6 +977,18 @@ function validateFile(file) {
   // Fail-closed reverify enforcement runs on every crosswalk shape, before the
   // type-specific early returns, so a stale cell fails regardless of format.
   validateReverify(doc, file, '')
+  // record_profiles is checked on every crosswalk shape, before the early
+  // returns below, so a malformed list cannot hide in a special format.
+  validateRecordProfiles(doc, file)
+  // replay_class assessment marker (#267), on every format for the same reason.
+  validateReplayAssessments(doc, file)
+
+  if (doc.crosswalk_type === 'pairwise_composition') {
+    validateSystemAttributes(doc, file)
+    validateSystem(doc, file)
+    validatePairwiseComposition(doc, file)
+    return
+  }
 
   if (doc.crosswalk_type === 'rfc_category_reverse') {
     if (verbose) console.log(`  skip  ${path.relative(ROOT, file)} (reverse crosswalk)`)
@@ -593,7 +1007,9 @@ function validateFile(file) {
   validateSystemAttributes(doc, file)
 
   if (!isStandardCrosswalk(doc)) {
-    warn(file, 'no `signal_types` section found; skipping validation (alternative crosswalk format)')
+    if (!validateAlternativeCrosswalk(doc, file)) {
+      warn(file, 'unrecognized alternative format; no structural validator available')
+    }
     return
   }
 
@@ -602,9 +1018,21 @@ function validateFile(file) {
   validateDescriptors(doc, file)
 }
 
+// vocabulary.yaml's replay_class declarations (#267), walked over the whole
+// file. Runs before the no-crosswalk exit below, so a data tree with no
+// crosswalk files still gets the vocabulary checks, and the criteria_revision
+// errors recorded at load time are reported.
+validateReplayAssessments(vocab, VOCAB_PATH, { isVocabulary: true })
+
 const files = walkYaml(CROSSWALK_DIR)
 if (files.length === 0) {
   console.log('No crosswalk YAML files found.')
+  for (const w of warnings) console.log(w)
+  if (errors.length > 0) {
+    for (const e of errors) console.log(e)
+    console.log(`FAIL: ${errors.length} error(s), ${warnings.length} warning(s) in vocabulary.yaml with no crosswalk files`)
+    process.exit(1)
+  }
   process.exit(0)
 }
 
@@ -707,6 +1135,22 @@ const LEGACY_FIXTURES = new Set([
   'fixtures/interop-week-1/trust-verification-agentid.json'
 ])
 
+// `positive_specimen` names the file a set of negative vectors was made from,
+// relative to the fixture that names it. Without that file a reader cannot see
+// what each vector changed, and a typo or a rename would leave the name
+// dangling with every other check green. This establishes only that the name
+// leads to a regular file inside the data root, not that the vectors were
+// made from it.
+function positiveSpecimenError(fixture, name) {
+  if (typeof name !== 'string' || name.trim() === '') return 'must be a nonempty string'
+  const target = path.resolve(path.dirname(fixture), name)
+  if (!fs.existsSync(target)) return `'${name}' does not exist (resolved from the directory of this fixture)`
+  const contained = containmentError(target)
+  if (contained) return `'${name}': ${contained}`
+  if (!fs.statSync(target).isFile()) return `'${name}' is not a regular file`
+  return null
+}
+
 function validateFixtures() {
   walkFixtures(FIXTURES_DIR)
   const SCOPE_KEYS = ['profile', 'normative_status', 'source_crosswalk', 'calibration_owner', 'evidence_basis']
@@ -739,6 +1183,10 @@ function validateFixtures() {
     }
     if (typeof scope.source_crosswalk === 'string' && !fs.existsSync(path.join(ROOT, scope.source_crosswalk))) {
       err(rel, `scope.source_crosswalk '${scope.source_crosswalk}' does not exist in the repository`)
+    }
+    if ('positive_specimen' in doc) {
+      const problem = positiveSpecimenError(full, doc.positive_specimen)
+      if (problem) err(rel, `positive_specimen ${problem}`)
     }
   }
   if (verbose && fixtureFiles.length > 0) {

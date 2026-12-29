@@ -1,0 +1,157 @@
+# invinoveritas → Agent Governance Vocabulary crosswalk
+#
+# invinoveritas is a verification layer for agent actions: a signed review
+# verdict before an action, and a signed receipt after a payment the verdict
+# governed. The fixtures cited here are Nostr events signed with BIP-340 by the
+# published verifier key; the payment receipt also carries an ML-DSA-65
+# companion signature over its event id. Both check offline.
+#
+# Scope of every claim below: the public repository at commit
+# ea7bb174cb721f8fce7ad74256249dbbe9dfb56a (examples/, integrations/, README)
+# and the live API responses as of 2026-11-28. no_mapping means nothing
+# meeting the definition was found in those sources, not a claim about any
+# other revision.
+#
+# Source paths point at fixtures in the public repository, pinned to a commit.
+# The fixtures are real: exhibit 3 is a 1 USDC EIP-3009 transfer on Base
+# (tx 0x2afb35e24a20fdee74c35937feb59b86358d45c8029a91d065d59825c3e7c4a7).
+
+system:
+  name: invinoveritas
+  home: https://invinoveritas.dev
+  repo: https://github.com/babyblueviper1/invinoveritas
+  api: https://api.babyblueviper.com
+  verifier_endpoint: https://api.babyblueviper.com/verify-proof
+  role: >
+    Checker for agent actions: it reviews a proposed action and signs a
+    verdict before it runs, then signs a receipt for the payment the verdict
+    governed. The design intent is that the checker is a different party
+    from the one acting. The fixtures here do not establish that: the same
+    key signs the verdict and the receipt, and neither a shared key nor
+    separate keys would show whether the parties operate independently.
+
+license: Apache-2.0
+
+maintainer:
+  github: babyblueviper1
+  confirmed_at: "2026-11-28"
+  confirmation: https://github.com/NOSAI-Federation/agent-governance-vocabulary/issues/294#issuecomment-7241531549
+
+signature_alg: "BIP-340 Schnorr over secp256k1 on the Nostr event id (verdict proof and payment receipt fixtures); ML-DSA-65 companion over the receipt event id (payment receipt fixture only)"
+canonicalization: "NIP-01 event serialization (the event id is sha256 of it)"
+
+signal_types:
+
+  settlement_witness:
+    canonical: settlement_witness
+    internal: invinoveritas.payment_receipt.v1
+    match: exact
+    evidence: emitted
+    source_path: "https://github.com/babyblueviper1/invinoveritas/blob/dee9270ec7666dd4e6449cf24da716a03adb6d52/examples/payment-receipt/delivered-resource/receipt.json#response.receipt.job_state"
+    notes: |
+      POST /payment-receipt (free) takes the governing verdict event, the payment
+      args it bound, the settlement tx hash, the hash of the accepted terms and the
+      hash of the bytes delivered, and returns a signed receipt whose subject is the
+      settlement event (settlement_id = the tx hash). It reports settlement_status,
+      amount_matches and payee_matches (observed from the tx's token Transfer logs,
+      checked against the terms the verdict bound), terms_hash, output_hash and
+      job_state, and carries the governing verdict in facilitator_verdict.
+      Why exact: the cited fixture is a real purchase from an outside x402 seller
+      (OneSource block-number endpoint, Base tx 0x596203b4...f022): settlement_status
+      valid, amount_matches and payee_matches true, terms_hash and output_hash set,
+      job_state paid_output_recorded. That is a signed post-execution attestation
+      that a payment for a delivered resource occurred and was verified against its
+      expected terms, carrying the outcome verdict.
+      Third-party check: the fixture's check.py re-derives every hash and both
+      signatures offline, and with --rpc reads the settlement from Base. Toshikatsu
+      Oga's corpus x402-delivered-resource-v0 grades it in CI on every change
+      (12 of 12, his reader's answers).
+      Not every receipt binds delivery: a receipt built without output_hash records
+      job_state paid_no_output_recorded and establishes the payment only (example:
+      examples/payment-receipt/exhibit3_settled_receipt.json at ea7bb17).
+      retry_state: paid_do_not_retry with the EIP-3009 nonce equal to the verdict's
+      decision_ref; a reader can confirm the used nonce with
+      authorizationState(payer, nonce) on the token contract.
+      Scope: EIP-3009 token transfers on EVM chains; Lightning payments are not
+      covered by this receipt.
+
+  governance_attestation:
+    canonical: governance_attestation
+    internal: invinoveritas.verdict_proof.v1
+    match: partial
+    evidence: emitted
+    source_path: "https://github.com/babyblueviper1/invinoveritas/blob/ea7bb174cb721f8fce7ad74256249dbbe9dfb56a/examples/payment-receipt/exhibit3_settled_receipt.json#request.event.content"
+    notes: |
+      A signed pre-action review verdict (approve / approve_with_concerns /
+      reject) bound to the action by action_binding_args_hash and
+      action_binding_tool_hash, with a policy_commitment over the review policy.
+      Why partial: the verdict is a judgment of a proposed action against the
+      committed review policy. It does not identify a specific governance
+      requirement (a named delegation scope, a named compliance check) and
+      attest that the requirement was satisfied. Enforcement depends on the
+      consumer gating on it; the issuer does not execute the action.
+
+  peer_review:
+    canonical: peer_review
+    match: no_mapping
+    notes: |
+      Not mapped. A work-acceptance record (POST /work-acceptance/check) also
+      assesses delivered work against a task, but the cited repository has no
+      pinned record that shows its fields and signer role:
+      examples/work-acceptance-record-log contains a log checker and README,
+      not a signed record. Searched: examples/, integrations/ and README at
+      ea7bb174. A false_analog classification can follow once a pinned record
+      shows who signs it relative to the delegator.
+
+  wallet_state:
+    canonical: wallet_state
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no attestation of balances, holdings or identity attachments was found. Payment receipts read the token Transfer logs and authorization state of one settlement, not a wallet's holdings."
+  behavioral_trust:
+    canonical: behavioral_trust
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no scored trust assessment was found. The public ledger records verdicts and their outcomes, but no score derived from them is signed."
+  wallet_intelligence:
+    canonical: wallet_intelligence
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no classification of wallet activity (sybil signals, volume patterns, sanctions proximity) was found."
+  reasoning_integrity:
+    canonical: reasoning_integrity
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no attestation of the integrity of an agent's reasoning was found. A verdict commits to the hashes of its own review model and prompt template, not to the reasoning of the agent it reviews."
+  compliance_risk:
+    canonical: compliance_risk
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no scored exposure assessment of a counterparty was found."
+  passport_grade:
+    canonical: passport_grade
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no composite trust grade from passport issuance evidence was found. Verdicts bind a signing key, not a graded identity."
+  trust_verification:
+    canonical: trust_verification
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no identity verification status (grade, KYC presence, principal endorsement) was found."
+  security_posture:
+    canonical: security_posture
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no signed security assessment whose subject is a repo, commit or output was found."
+  job_performance:
+    canonical: job_performance
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no wallet-bound assessment of completed task outcomes was found. No artifact binds an assessment to a wallet."
+  completion_ratio:
+    canonical: completion_ratio
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no ratio of completed delegations over an observation window was found. No aggregate over a window is signed."
+  entity_continuity:
+    canonical: entity_continuity
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no proof that one agent identity persists across a key rotation, host migration or execution change was found."
+  cognitive_attestation:
+    canonical: cognitive_attestation
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no signed commitment to a structural property of an agent's reasoning state at decision time was found."
+  bilateral_receipt:
+    canonical: bilateral_receipt
+    match: no_mapping
+    notes: "Searched examples/, integrations/ and README at ea7bb174 and the live API as of 2026-11-28: no co-signed receipt was found. Every artifact is signed by the checker key alone; no counterparty co-signs."
