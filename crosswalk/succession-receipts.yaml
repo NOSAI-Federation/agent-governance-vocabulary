@@ -98,7 +98,7 @@ maintainer:
   mapped_system_maintainer:
     github: jsabes24
     project: jsabes24/css-succession-receipts
-    confirmed_at: null   # The author confirmed the version pinned to draft -05 on 2026-11-04 (PR #240, comment 6642764426). The re-pin to -06 is not confirmed yet
+    confirmed_at: "2026-12-29"   # The author confirmed this mapping to draft -06 at 77e78b7 (PR #344, comment 8169767117). The version pinned to -05 was confirmed on 2026-11-04 (PR #240, comment 6642764426)
   crosswalk_contributor:
     github: aeoess
     author: Tymofii Pidlisnyi
