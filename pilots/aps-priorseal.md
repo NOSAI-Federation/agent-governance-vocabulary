@@ -40,7 +40,7 @@ The cited records contain no independent run for claims 3, 5 and 6. The lab reco
 
 ## A1: bounded synthetic/offline scope (publication hold)
 
-As of 2026-10-26, the draft boundary map in #179 records A1 as `scoped`, and no full report from this run is linked here.
+As of 2026-12-29, the [boundary map](../docs/boundary-map.md) records A1 as `run_unpublished`, and no full report from this run is linked here.
 
 The bounded A1 review adapter at `cf7389097fe3a404b3557da2e72fdd8cbe962b81` (tag `aps-priorseal-a1-exec-2026-10-02`), with `RUN.md` at `a40562268aa1d6e1f6d369e296c16261d623c4e0` (tag `aps-priorseal-a1-instructions-2026-10-02`), in [altrudev/Frequency-Federation-Review](https://github.com/altrudev/Frequency-Federation-Review). Its README says the repository is "not Frequency, not Frequency-Dev, and not a public release of Frequency's internal assurance architecture", and it carries a review only notice. The public record does not establish a formal A1 result or the adapter author and runner. A1 remains a bounded synthetic and offline matter under a publication hold, with no public release authorized. This section records the scope and pins only.
 
