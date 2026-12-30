@@ -1,0 +1,236 @@
+# PriorSeal -> Agent Governance Vocabulary Crosswalk
+# =============================================================================
+# Pinned sources (publicly verifiable, immutable refs):
+#   PriorSeal repository commit d749d2691c3e6be139de4020e7b27cdafca2c428
+#   examples/aps-priorseal-decision-binding-v1/PAYMENT-LIMIT-REPORT.json
+#     SHA-256 d2c1bea5f0acf0afe06c944376c5a471402ab5d48bf85ca267ed9b5876336ae4
+#   APS producer commit 948f99b85343bef2c6fa677c8543965caacfc087
+#   APS MANIFEST.sha256 SHA-256 2bf365bc9124ecfc943d5be86c34e8e0cacd51a5929b8d0c906e633a017231f9
+#   Conformance lab record aps-conformance-suite#139 at aca2ff0c
+#
+# Scope: signed authorization-to-execution binding and exact-call compliance
+# assessment. All public pinned execution observations are synthetic and offline.
+# This is a technical mapping only. It is not project opt-in to shared
+# governance, endorsement, A1 publication, A2, live-chain or production use.
+# =============================================================================
+
+system:
+  name: PriorSeal
+  short_name: PriorSeal
+  home: "https://github.com/imokokok/PriorSeal"
+  repo: "https://github.com/imokokok/PriorSeal"
+  role: >
+    Explicit authorization linked to observed EVM execution through portable,
+    independently verifiable evidence. PriorSeal binds a principal-signed exact
+    call to a signed execution receipt and emits a compliance verdict with
+    reason codes.
+
+license: MIT
+
+maintainer:
+  github: imokokok
+  author: YuTao Peng
+  confirmed_at: "2026-12-30"
+
+version: "0.4.0"  # priorseal-sdk pinned in the example package
+repository: "https://github.com/imokokok/PriorSeal"
+spec_url: "https://github.com/imokokok/PriorSeal/tree/d749d2691c3e6be139de4020e7b27cdafca2c428/examples/aps-priorseal-decision-binding-v1"
+
+summary: >
+  PriorSeal emits priorseal.authorization.v2 (EIP-712 principal-signed exact
+  call), priorseal.authorization-receipt.v1 (issuer acceptance),
+  priorseal.execution-observation.v1 (execution fields with observationSource),
+  and priorseal.execution-receipt.v3 (signed envelope carrying compliance.status
+  and reasonCodes). The execution observation and compliance verdict are checked
+  against the exact call's chainId, target, calldataHash and transactionValue.
+  A difference from the signed exact call yields NON_COMPLIANT with
+  TRANSACTION_VALUE_MISMATCH while keeping the authorization and decision
+  correlation valid. Every field path below resolves against the pinned
+  fixture priorseal-inputs/payment-within-limit.json and its negative pair
+  payment-over-limit.json.
+
+system_attributes:
+  signature_capability: classical
+  canonicalization_profile: implementation-defined
+  hash_family: sha-256
+
+record_profiles:
+  - record_type: "priorseal.authorization.v2"
+    hash_family: keccak-256
+
+descriptor_dimensions:
+  enforcement_class: binding
+  validity_temporal: windowed
+  refusal_authority: verifier
+  invariant_survival: pre_action
+  replay_class: full_replay
+  governed_action_class: transfer
+  measurement_point: mutation_boundary
+
+signal_types:
+
+  governance_attestation:
+    canonical: governance_attestation
+    match: partial
+    evidence: emitted
+    source_path: "compliance.status"
+    signed_payload_fields:
+      - "authorizationHash"
+      - "executionHash"
+      - "compliance.status"
+      - "compliance.reasonCodes"
+      - "executionStatus"
+      - "binding.bound"
+      - "validUntil"
+      - "keyId"
+    internal: "priorseal.execution-receipt.v3 / compliance.status"
+    notes: >
+      The receipt is signed by a PriorSeal issuer (Ed25519 in the pinned
+      fixtures) and carries a compliance status and reason codes for one action
+      against its principal-signed exact-call authorization. This is partial
+      rather than exact: the attested subject is an execution-bound action with
+      an EIP-712 principal authorization rather than an identity-layer agent
+      attestation, and the public pinned examples use public test keys and
+      synthetic observations with observationSource "fixture" at a fixed
+      reference time (2026-09-19T10:05:00.000Z). The same compliance.status
+      field is deliberately claimed in only one signal type to avoid
+      cross-signal field double counting.
+
+  settlement_witness:
+    canonical: settlement_witness
+    match: no_mapping
+    notes: >
+      Searched in PriorSeal d749d269 at
+      examples/aps-priorseal-decision-binding-v1/priorseal-inputs/ and
+      PAYMENT-LIMIT-REPORT.json. PriorSeal emits a signed execution-observation
+      and compliance verdict, not a signed post-execution witness that a
+      settlement of a delivered resource occurred. The pinned report states
+      independentlyVerifiedChainExecution: false, liveApsCurrencyEstablished:
+      false and realTransactionSent: false; the execution fields are synthetic
+      fixtures, so no settlement event is witnessed.
+
+  wallet_state:
+    canonical: wallet_state
+    match: no_mapping
+    notes: >
+      Searched in PriorSeal d749d269 at
+      examples/aps-priorseal-decision-binding-v1/priorseal-inputs/. The
+      authorization and receipt carry sender, recipient and callTarget
+      addresses as exact-call operands, not balances, holdings or identity
+      attachments for a wallet.
+
+  behavioral_trust:
+    canonical: behavioral_trust
+    match: no_mapping
+    notes: >
+      Searched in PriorSeal d749d269 at
+      examples/aps-priorseal-decision-binding-v1/. The artifact emits a
+      per-action compliance verdict, not a scored trust assessment derived
+      from observed behavior over time.
+
+  wallet_intelligence:
+    canonical: wallet_intelligence
+    match: no_mapping
+    notes: >
+      Deprecated canonical term. Searched in PriorSeal d749d269; no wallet
+      activity classification signals are emitted.
+
+  reasoning_integrity:
+    canonical: reasoning_integrity
+    match: no_mapping
+    notes: >
+      Deprecated canonical term. Searched in PriorSeal d749d269; no signed
+      commitment to reasoning state at decision time is emitted.
+
+  compliance_risk:
+    canonical: compliance_risk
+    match: no_mapping
+    notes: >
+      Deprecated canonical term for scored counterparty exposure. Searched in
+      PriorSeal d749d269; compliance.status is a binary exact-call assessment
+      with reasonCodes, not a scored exposure assessment.
+
+  passport_grade:
+    canonical: passport_grade
+    match: no_mapping
+    notes: >
+      Deprecated canonical term. Searched in PriorSeal d749d269; no passport
+      issuance evidence or grade is emitted.
+
+  trust_verification:
+    canonical: trust_verification
+    match: no_mapping
+    notes: >
+      Searched in PriorSeal d749d269 at
+      examples/aps-priorseal-decision-binding-v1/priorseal-inputs/. No KYC
+      presence, endorsement chain or identity-layer verification status is
+      emitted. The principal EOA signature establishes account control for the
+      pinned fixture while the principal id is self-asserted.
+
+  security_posture:
+    canonical: security_posture
+    match: no_mapping
+    notes: >
+      Searched in PriorSeal d749d269; no wallet-discoverable attestation over
+      a repo, commit or output artifact is emitted.
+
+  job_performance:
+    canonical: job_performance
+    match: no_mapping
+    notes: >
+      Deprecated canonical term. Searched in PriorSeal d749d269; no
+      wallet-bound assessment of completed task outcomes is emitted.
+
+  peer_review:
+    canonical: peer_review
+    match: no_mapping
+    notes: >
+      Searched in PriorSeal d749d269; no delegating-agent task-completion
+      attestation is emitted.
+
+  completion_ratio:
+    canonical: completion_ratio
+    match: no_mapping
+    notes: >
+      Searched in PriorSeal d749d269; no issuer-completed ratio over a
+      declared observation window is emitted.
+
+  entity_continuity:
+    canonical: entity_continuity
+    match: no_mapping
+    notes: >
+      Deprecated canonical term. Searched in PriorSeal d749d269; no proof that
+      the same agent identity persists across an infrastructure change is
+      emitted.
+
+  cognitive_attestation:
+    canonical: cognitive_attestation
+    match: no_mapping
+    notes: >
+      Deprecated canonical term. Searched in PriorSeal d749d269; no signed
+      reasoning-state commitment under a reduction map is emitted.
+
+  bilateral_receipt:
+    canonical: bilateral_receipt
+    match: no_mapping
+    notes: >
+      Deprecated canonical term for a two-party co-signed delegation receipt.
+      Searched in PriorSeal d749d269 at
+      examples/aps-priorseal-decision-binding-v1/priorseal-inputs/. The
+      principal signs the authorization with EIP-712 and a PriorSeal issuer
+      signs the acceptance and execution receipt over separate envelopes;
+      there is no two-signature property over the same canonicalized preimage.
+
+notes: >
+  Verification boundary: the pinned public example uses APS public test keys
+  and public deterministic PriorSeal test keys, with synthetic observations at
+  a fixed historical reference time. It does not establish independent
+  chain execution, APS decision single use (apsDecisionSingleUseEstablished:
+  false), durable runtime enforcement of the authorization maxUses policy,
+  live APS currency, live revocation, production adoption or conformance-lab
+  acceptance. PriorSeal's maxUses "1" is a per-authorization policy distinct
+  from APS decision single use. The adapter has no decision-consumption
+  registry. No A1 result is published here; the A1 publication hold and the
+  requirement for separate explicit agreement from APS, PriorSeal and
+  Frequency remain unchanged. Listing PriorSeal's technical mapping does not
+  opt PriorSeal or Insight into shared governance or endorse any other system.
