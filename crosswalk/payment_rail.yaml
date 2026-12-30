@@ -449,8 +449,12 @@ verbs:
           observed: >
             The server settles upon verifying the Authorization: Payment
             credential and returns confirmation in the Payment-Receipt
-            header. If the resource no longer exists, the server responds
-            404 or 410 and must not settle.
+            header. If a credential passes validation but the resource no
+            longer exists, the server must not settle and responds 404 or
+            410. This does not apply to a retry answered with the stored
+            response of a request that already succeeded. Payment methods
+            that settle before the credential is presented define their
+            own recovery.
           interpretation: >
             Classified bundled because settle occurs within the same
             exchange as charge, not as a separable step.
