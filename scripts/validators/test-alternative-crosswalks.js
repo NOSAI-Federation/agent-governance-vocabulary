@@ -30,7 +30,10 @@ for (const [name, filename, mutate, valid] of cases) {
     mutate(doc)
     fs.writeFileSync(target, yaml.dump(doc))
     const result = cp.spawnSync(process.execPath, [path.join(root, 'scripts/validate-crosswalks.js'), temp], { encoding: 'utf8', timeout: 20000 })
-    const ok = valid ? result.status === 0 && result.stdout.includes('0 warning(s)') : result.status === 1 && result.stdout.includes('ERROR  crosswalk/')
+    // A valid case allows no warning except #267 Rule A on vocabulary.yaml's own
+    // signal_types, a warning while it defines no replay_class criteria_revision.
+    const otherWarnings = result.stdout.split('\n').filter(l => /^WARN/.test(l) && !(l.startsWith('WARN   vocabulary.yaml: ') && l.includes(' requires replay_class_assessment (')))
+    const ok = valid ? result.status === 0 && otherWarnings.length === 0 : result.status === 1 && result.stdout.includes('ERROR  crosswalk/')
     if (!ok) { console.error(`FAIL ${name}: exit=${result.status}\n${(result.stdout + result.stderr).slice(-900)}`); process.exitCode = 1 }
     else { console.log(`PASS ${name}`); passed++ }
   } finally { fs.rmSync(temp, { recursive: true, force: true }) }

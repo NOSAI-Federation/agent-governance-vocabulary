@@ -6,17 +6,18 @@
 # Agent-DID is an identity layer for AI agents: a specification
 # (RFC-001), TypeScript and Python reference SDKs, and framework
 # integrations (LangChain JS+PY, CrewAI, Semantic Kernel, Microsoft
-# Agent Framework, A2A). It does not issue scored attestations or
+# Agent Framework, A2A, MCP). It does not issue scored attestations or
 # behavioral trust signals. Its scope is verifiable agent identity
 # at rest (a did:webvh DID document with typed verification
 # relationships) and identity in motion (Ed25519 HTTP message
 # signatures following an RFC 9421 profile).
 #
-# Every claim in this file is pinned to agent-did commit
-# d86b54d0533cef7c9545d3509ff9208d98d56949 on `main`. Rows that
-# describe specified-but-unimplemented behavior say so explicitly.
+# Every claim in this file is pinned to agent-did tag v1.0.0-rc.5,
+# commit 76b4f7368f4b15376163fa83411669605815a3b9. Symbols are the
+# public methods of AgentIdentity and AgentDidClient (TypeScript) and
+# their Python equivalents.
 #
-# Spec: https://github.com/edisonduran/agent-did/blob/d86b54d0533cef7c9545d3509ff9208d98d56949/docs/RFC-001-Agent-DID-Specification.md
+# Spec: https://github.com/edisonduran/agent-did/blob/76b4f7368f4b15376163fa83411669605815a3b9/docs/RFC-001-Agent-DID-Specification.md
 # Author: Edison Munoz Duran
 # License: Apache-2.0
 
@@ -24,45 +25,48 @@ system:
   name: Agent-DID
   home: https://github.com/edisonduran/agent-did
   repo: https://github.com/edisonduran/agent-did
-  spec: https://github.com/edisonduran/agent-did/blob/d86b54d0533cef7c9545d3509ff9208d98d56949/docs/RFC-001-Agent-DID-Specification.md
-  source_revision: "d86b54d0533cef7c9545d3509ff9208d98d56949"
-  ts_sdk: "@agentdid/sdk 1.0.0-rc.1 at source_revision (not yet on npm; npm latest is 0.2.0, which predates the did:webvh pivot)"
-  python_sdk: "agent-did-sdk 1.0.0rc1 at source_revision (not yet on PyPI; PyPI latest is 0.1.0, which predates the did:webvh pivot)"
-  spec_version: "RFC-001 0.3-pivot-pattern-on-webvh (status: Stable within the repository for the 1.0.0-rc.1 train; no external standards-body approval)"
+  spec: https://github.com/edisonduran/agent-did/blob/76b4f7368f4b15376163fa83411669605815a3b9/docs/RFC-001-Agent-DID-Specification.md
+  source_revision: "76b4f7368f4b15376163fa83411669605815a3b9"
+  ts_sdk: "@agentdid/sdk 1.0.0-rc.5 (npm)"
+  python_sdk: "agent-did-sdk 1.0.0rc5 (PyPI; pip needs --pre to select it)"
+  spec_version: "RFC-001 1.0-rc.5 (status: release candidate, normative text for the 1.0.0 release contract; no external standards-body approval)"
   role: >
     Identity layer for AI agents. Verifiable agent identity at rest
     (did:webvh DID document with typed verification relationships and
     an exportable DID log) and identity in motion (Ed25519 HTTP message
     signatures following an RFC 9421 profile). Reference SDKs in
     TypeScript and Python with framework integrations for LangChain,
-    CrewAI, Semantic Kernel, Microsoft Agent Framework, and A2A.
+    CrewAI, Semantic Kernel, Microsoft Agent Framework, A2A, and MCP.
   license: Apache-2.0
 
 maintainer:
   name: Edison Munoz Duran
   github: edisonduran
   email: agent.ai.did@gmail.com
-  confirmed_at: "2026-11-01"
+  confirmed_at: "2026-12-05"
 
 issuer: "self-issued (did:webvh canonical emission; no central issuer)"
 
 system_attributes:
   signature_capability: classical
-  canonicalization_profile: implementation-defined
+  canonicalization_profile: jcs-rfc-8785
   hash_family: sha-256
 
 system_attributes_notes: >
-    classical: Ed25519 for both message signatures and HTTP message
-    signatures. implementation-defined: HTTP signatures sign a base made of
-    legacy-formatted component lines for `@request-target`, `host`, `date`,
-    `content-digest` and `x-request-nonce`, followed by an RFC 9421
-    `"@signature-params"` line (sdk/src/core/AgentIdentity.ts,
-    buildHttpSignatureBase). The component lines are not byte-compatible
-    with a generic RFC 9421 verifier. DID document
-    references hash a recursively key-sorted JSON.stringify serialization
-    (sdk/src/crypto/hash.ts, canonicalizeJson). That serializer is not
-    claimed to be RFC 8785 JCS. sha-256: `Content-Digest: sha-256=:...:`
-    on signed requests and the DID document reference hash.
+    classical: Ed25519 for payload signatures, HTTP message signatures,
+    Agent Card signatures and Data Integrity proofs. jcs-rfc-8785: every
+    JSON artifact Agent-DID signs or hashes is canonicalized with RFC 8785
+    (canonicalizeJson / canonicalize_json): the DID document reference
+    hash, signed A2A Agent Cards (JWS over the JCS form, A2A 1.0 section
+    8.4), the AgentMetadataCredential and capabilities (eddsa-jcs-2022),
+    and the Microsoft Agent Framework handoff envelope. Both SDKs run the
+    RFC 8785 reference vectors in CI (agent-did
+    docs/External-Conformance-Matrix.md, RFC 8785 row). Two artifacts are
+    not JSON and are not canonicalized: HTTP message signatures sign an
+    RFC 9421 signature base, and payload signatures (signMessage) sign
+    the prefix "agent-did/v1/message\n" followed by the payload string as
+    given. sha-256: `Content-Digest: sha-256=:...:` on signed requests and
+    the DID document reference hash.
 
 
 # ─────────────────────────────────────────────────────────────────
@@ -75,63 +79,68 @@ signal_types:
 
   trust_verification:
     canonical: trust_verification
-    internal: "DID resolution + verification-relationship binding + Ed25519 signature verification (current and historical keys) + RFC 9421-profile HTTP signature verification"
+    internal: "DID resolution + controller binding + verification-relationship binding + Ed25519 signature verification + RFC 9421-profile HTTP signature verification"
     match: partial
     notes: >
       Agent-DID covers the cryptographic identity-resolution part of
-      trust_verification. A verifier resolves the signing agent's DID,
-      requires the signing key to be listed under the verification
-      relationship the call needs (for example `assertionMethod`, else
-      `IdentityCompositionError` with reason `key_purpose_violation`),
-      and verifies the Ed25519 signature. Signatures made under a
-      rotated-out key verify only through the explicit historical path.
-      A revoked DID fails verification. Divergence from the canonical
-      definition: the output is a boolean on cryptographic identity.
-      Agent-DID does not emit grades, KYC presence, or principal
-      endorsement, and does not issue credentials. No Agent-DID artifact
-      carries the verification result as a field; it is the return value
-      of `verifySignature`, `verifyHistoricalSignature` and
-      `verifyHttpRequestSignature` (sdk/src/core/AgentIdentity.ts), so
-      this row declares no evidence state.
+      trust_verification. A verifier resolves the signing agent's DID and
+      its controller chain, requires the signing key to be active and
+      listed under the verification relationship the call needs (for
+      example `assertionMethod`), and verifies the Ed25519 signature. A
+      key that was retired or revoked is refused; a signature that states
+      an earlier time is checked through verifySignatureAtTime against
+      the DID log, which answers `indeterminate` for a key retired after
+      that time unless trusted time evidence (an RFC 3161 token) places
+      the signature before the retirement. A deactivated DID fails
+      verification. Divergence from the canonical definition: the output
+      is a pass/fail on cryptographic identity, optionally with a
+      rejection reason (verifyHttpRequestSignatureDetailed,
+      verifyIdentityComposition). Agent-DID does not emit grades, KYC
+      presence, or principal endorsement. No Agent-DID artifact carries
+      the verification result as a field; it is the return value of the
+      verify methods, so this row declares no evidence state.
     signed_payload_fields:
       # Per-request HTTP signature (identity in motion)
-      - Signature-Input  # header - sig1 covering @request-target, host, date, content-digest, x-request-nonce; params created, expires, keyid, alg="ed25519" (all signed via @signature-params)
+      - Signature-Input  # header - sig1 covering "@method" "@authority" "@path" "@query" "content-digest" "date" "agent-did";key="sig1"; params created, expires, nonce, keyid, alg="ed25519", tag="agent-did" (all signed via @signature-params)
       - Signature        # header - Ed25519 signature over the signature base
+      - Agent-DID        # header - Structured Field Dictionary, signature label -> agent DID; a covered component
       - Content-Digest   # header - sha-256 of the request body
-      - X-Request-Nonce  # header - per-request nonce, a covered component
       - Date             # header - covered component
     resolved_fields:
       # DID document fields the verifier reads (identity at rest)
       - id                    # did:webvh identifier
-      - verificationMethod    # Ed25519 keys; rotated-out keys carry `deactivated`
+      - controller            # controller DID; the binding to it is checked on every verification
+      - verificationMethod    # Ed25519 Multikey keys; retired keys carry `deactivated`, revoked keys also `revoked`
       - authentication
       - assertionMethod
       - capabilityDelegation
       - capabilityInvocation
       - keyAgreement          # agreement only; never accepted for signing
     endpoints:
-      ts_sdk_source: "https://github.com/edisonduran/agent-did/tree/d86b54d0533cef7c9545d3509ff9208d98d56949/sdk"
-      python_sdk_source: "https://github.com/edisonduran/agent-did/tree/d86b54d0533cef7c9545d3509ff9208d98d56949/sdk-python"
-      rfc: "https://github.com/edisonduran/agent-did/blob/d86b54d0533cef7c9545d3509ff9208d98d56949/docs/RFC-001-Agent-DID-Specification.md"
-      composition_contract: "https://github.com/edisonduran/agent-did/blob/d86b54d0533cef7c9545d3509ff9208d98d56949/docs/RFC-001-A2A-Identity-Composition-Contract.md"
+      ts_sdk_source: "https://github.com/edisonduran/agent-did/tree/76b4f7368f4b15376163fa83411669605815a3b9/sdk"
+      python_sdk_source: "https://github.com/edisonduran/agent-did/tree/76b4f7368f4b15376163fa83411669605815a3b9/sdk-python"
+      rfc: "https://github.com/edisonduran/agent-did/blob/76b4f7368f4b15376163fa83411669605815a3b9/docs/RFC-001-Agent-DID-Specification.md"
+      composition_contract: "https://github.com/edisonduran/agent-did/blob/76b4f7368f4b15376163fa83411669605815a3b9/docs/RFC-001-A2A-Identity-Composition-Contract.md"
 
   entity_continuity:
     canonical: entity_continuity
-    internal: "rotateVerificationMethod + did:webvh DID log export/import"
+    internal: "rotateVerificationMethod / addVerificationMethod + retireVerificationMethod + did:webvh DID log"
     match: partial
     evidence: inferable
     inferred_from:
-      - did:webvh DID log entries (exportDidWebvhHistory)
+      - did:webvh DID log entries (resolveDidWebvhState, exportDidWebvhHistory)
       - verificationMethod[].deactivated
+      - verificationMethod[].revoked
     inference_basis: >
-      Key rotation keeps the DID and appends a revision to the DID log.
-      A consumer can recompute that the same DID survived a key change
-      by replaying the log, but only when the log was obtained through a
-      trusted resolution of the DID. An exported log alone is not
-      authenticated: importDidWebvhHistory checks that all entries share
-      one DID and that each versionId matches the SCID, and verifies no
-      signatures and no hash chain between revisions. Agent-DID does not
-      assert continuity as a signed claim.
+      Key rotation keeps the DID and appends a controller-signed entry to
+      the did:webvh log. Resolution and importDidWebvhHistory verify the
+      SCID, the hash chain between entries and the controller-signed
+      proofs, so a consumer can recompute that the same DID survived a
+      key change by replaying a verified log. A verified log does not
+      show that it is the latest one: an earlier prefix of the log also
+      verifies, so a consumer that needs the current state resolves the
+      DID from its log host. Agent-DID does not assert continuity as a
+      signed claim.
     notes: >
       Same underlying question (is this still the same agent after a key
       change?), different mechanism. Agent-DID covers key rotation only,
@@ -168,10 +177,10 @@ signal_types:
     match: no_mapping
     notes: >
       Agent-DID does not issue governance attestations. Its refusals
-      (IdentityCompositionError, and VerificationBlockedError in the
-      Microsoft Agent Framework integration) are verifier-side decisions
-      that are not signed or emitted as an artifact about the agent or
-      the action.
+      (IdentityCompositionError, the rejection reasons of the detailed
+      verify methods, and VerificationBlockedError in the Microsoft Agent
+      Framework integration) are verifier-side decisions that are not
+      signed or emitted as an artifact about the agent or the action.
 
   passport_grade:
     canonical: passport_grade
@@ -207,9 +216,10 @@ signal_types:
     canonical: cognitive_attestation
     match: no_mapping
     notes: >
-      Agent-DID does not attest reasoning state. The DID document carries
+      Agent-DID does not attest reasoning state. The DID document can carry
       `agentMetadata.coreModelHash` and `systemPromptHash`, which are
-      configuration digests, not commitments about decision-time reasoning.
+      controller commitments to configuration, not commitments about
+      decision-time reasoning.
 
   bilateral_receipt:
     canonical: bilateral_receipt
@@ -239,12 +249,13 @@ descriptor_dimensions:
     moment. It does not necessarily reproduce the original decision or the
     key's standing at signing time: the result also depends on the
     verifier's clock (created skew, expires), the DID state at processing
-    time, and the verifier's own nonce cache. The signed `created`
+    time, and the verifier's own nonce store. The signed `created`
     parameter is asserted by the signer, not an independent timestamp.
-    Anti-replay on the wire is separate: `x-request-nonce` is a covered
-    component and `expires` defaults to created + 30 s. governed_action_class
-    is `read` for the identity check itself; downstream actions carry their
-    own class.
+    Anti-replay on the wire is separate: `nonce` is a signed signature
+    parameter that the verifier records in its nonce store, `expires`
+    defaults to created + 30 s, and the verifier refuses a lifetime above
+    300 s by default. governed_action_class is `read` for the identity
+    check itself; downstream actions carry their own class.
 
 
 # ─────────────────────────────────────────────────────────────────
@@ -259,21 +270,24 @@ out_of_vocabulary_primitives:
     implementation_status: implemented
     description: >
       Ed25519 HTTP message signature on each request, following an RFC 9421
-      profile: covered components @request-target, host, date,
-      content-digest and x-request-nonce, plus the "@signature-params" line,
-      so created, expires (default 30 s), keyid as a DID URL and
-      alg="ed25519" are signed. Verification requires the Signature-Agent
-      header, checks Content-Digest against the body, enforces the
-      covered-component set, the nonce header, expiry and created skew
-      (default 300 s), requires keyid to be a fragment of the Signature-Agent
-      DID, and verifies against an active assertionMethod key. Replay of a
-      nonce inside the validity window must be rejected by the verifier's
-      own nonce cache. Signatures from @agentdid/sdk <= 0.2.0 and
+      profile: covered components "@method" "@authority" "@path" "@query"
+      "content-digest" "date" "agent-did";key="<label>" in that order, plus
+      the "@signature-params" line, so created, expires (default 30 s),
+      nonce, keyid as a DID URL, alg="ed25519" and tag="agent-did" are
+      signed. The `Agent-DID` header names the agent DID for each signature
+      label. Verification checks Content-Digest against the body, the
+      covered components and their order, the parameters, created skew
+      (default 300 s), the signature lifetime (default 300 s) and expiry,
+      requires keyid to be a key of the Agent-DID member's DID, verifies
+      against an active assertionMethod key whose DID is bound to its
+      controller, and records the nonce so a replay is rejected. Both SDKs
+      reproduce RFC 9421 Appendix B and cross-verify with independent RFC
+      9421 libraries in CI. Signatures from @agentdid/sdk <= 0.2.0 and
       agent-did-sdk <= 0.1.0 left the parameters unsigned
       (GHSA-gwjm-x277-ww8p).
     agent_did_symbols:
-      ts: [signHttpRequest, verifyHttpRequestSignature]
-      python: [sign_http_request, verify_http_request_signature]
+      ts: [signHttpRequest, verifyHttpRequestSignature, verifyHttpRequestSignatureDetailed]
+      python: [sign_http_request, verify_http_request_signature, verify_http_request_signature_detailed]
 
   verification_relationship_binding:
     implementation_status: implemented
@@ -284,53 +298,68 @@ out_of_vocabulary_primitives:
       reason key_purpose_violation.
     agent_did_symbols:
       ts: [assertKeyPurpose, assertSigningPurpose, IdentityCompositionError]
+      python: [assert_key_purpose, assert_signing_purpose, IdentityCompositionError]
 
   key_rotation_and_revocation:
     implementation_status: implemented
     description: >
-      rotateVerificationMethod adds a new Ed25519 key, marks the previous
-      one `deactivated`, and keeps the DID. verifyHistoricalSignature accepts
-      signatures from a rotated-out key only through that explicit path.
-      revokeDid makes later verification fail. Every change is recorded in
-      the did:webvh DID log, which can be exported and re-imported.
+      rotateVerificationMethod replaces the active key and keeps the DID;
+      addVerificationMethod followed by retireVerificationMethod gives a
+      planned overlap in which both keys are listed. A retired key gets a
+      `deactivated` time and leaves every verification relationship; with
+      `emergency` it also gets `revoked` and is refused whatever time a
+      signature states. verifySignatureAtTime checks a signature at the
+      time it states against the DID log and answers valid, invalid or
+      indeterminate. revokeDid appends a controller-signed deactivation
+      entry to the did:webvh log. Every change is a log entry, and the log
+      can be exported and re-imported with verification.
     agent_did_symbols:
-      ts: [rotateVerificationMethod, verifyHistoricalSignature, revokeDid, exportDidWebvhHistory, importDidWebvhHistory]
-      python: [rotate_verification_method, verify_historical_signature, revoke_did, export_did_webvh_history]
+      ts: [rotateVerificationMethod, addVerificationMethod, retireVerificationMethod, verifySignatureAtTime, revokeDid, exportDidWebvhHistory, importDidWebvhHistory]
+      python: [rotate_verification_method, add_verification_method, retire_verification_method, verify_signature_at_time, revoke_did, export_did_webvh_history, import_did_webvh_history]
 
   rotation_state_machine:
-    implementation_status: specified_not_implemented
+    implementation_status: implemented
     description: >
-      Composition contract section 4: planned overlap (24 h default, 7 d
-      ceiling) and emergency revocation with a 1 h
-      max_emergency_propagation_window. The reason codes
-      rotation_window_closed and emergency_revoked are declared in the SDK
-      types but are not raised at source_revision.
+      Composition contract section 4. The planned overlap is written in the
+      DID document (both keys listed under assertionMethod until the
+      controller retires the prior key); the 24 h default and 7 d ceiling
+      are guidance for controllers, and the document publishes no deadline.
+      A verifier reads the state from the current document: a retired key
+      is rotation_window_closed, a revoked key is emergency_revoked.
 
   identity_composition_contract:
-    implementation_status: specified_not_implemented
+    implementation_status: implemented
     description: >
-      Normative verifier rule (composition contract section 2): the
-      per-request keyid must also be published in the agent's Agent Card,
-      and a mismatch is a typed rejection. Only the verification-relationship
-      half ships in the SDK (see verification_relationship_binding). Agent
-      Card signing and the card-to-request cross-check are specified and not
-      implemented. Conformance fixtures are tracked in
-      https://github.com/edisonduran/agent-did/issues/43.
+      Composition contract sections 2 and 3: the agent's A2A Agent Card is
+      signed (A2A 1.0 JWS) and must verify against an active assertionMethod
+      key, and the per-request keyid must be the card's DID and a key the
+      card publishes; a mismatch is card_keyid_mismatch. Shared vectors are
+      in fixtures/composition-contract-vectors.json, and APS 8.1.1
+      cross-verified signed cards in both directions
+      (fixtures/aps-agent-card-vectors.json).
+    agent_did_symbols:
+      ts: [signAgentCard, verifyAgentCard, verifyIdentityComposition]
+      python: [sign_agent_card, verify_agent_card, verify_identity_composition]
 
   verified_handoff_gate:
     implementation_status: implemented
     description: >
       Microsoft Agent Framework integration: add_verified_handoff inserts a
-      verifier executor between two workflow executors. It verifies the
-      Ed25519 signature on the handed-off message with action-class TTLs
-      (irreversible 30 s, compensable 120 s, reversible 300 s) and raises
+      verifier executor between two workflow executors. The upstream
+      executor signs an RFC 8785 envelope (payload, DID, key_id, signed_at,
+      destination executor, trust domain, single-use nonce) with
+      sign_handoff. The verifier fails closed, refuses a replayed (did,
+      nonce) pair, applies a maximum message age per action class
+      (irreversible 60 s, compensable 600 s, reversible 3600 s) and a key
+      rotation grace window per class (30 s, 120 s, 300 s), and raises
       VerificationBlockedError by default rather than silently not routing.
-      Known limit: resuming a workflow from a checkpoint taken after the
-      verifier delivers the already-verified payload without re-verification,
-      reproduced on agent-framework 1.0.1
+      Known limit, reported on agent-framework 1.0.1 and not re-tested at
+      source_revision: resuming a workflow from a checkpoint taken after
+      the verifier delivers the already-verified payload without
+      re-verification
       (https://github.com/microsoft/agent-framework/issues/4842#issuecomment-6559162642).
     agent_did_symbols:
-      python: [add_verified_handoff, VerificationBlockedError]
+      python: [add_verified_handoff, sign_handoff, VerificationBlockedError]
 
 
 # ─────────────────────────────────────────────────────────────────
@@ -340,25 +369,41 @@ summary:
   signal_types_exact: 0
   signal_types_partial: 2          # trust_verification, entity_continuity
   signal_types_no_mapping: 14
-  out_of_vocabulary_primitives: 6  # 4 implemented, 2 specified_not_implemented
+  out_of_vocabulary_primitives: 6  # all implemented at source_revision
 
   protocol_version_pinning: >
-    All mappings hold for agent-did at source_revision
-    d86b54d0533cef7c9545d3509ff9208d98d56949. The registry packages
-    (npm @agentdid/sdk 0.2.0, PyPI agent-did-sdk 0.1.0) predate the
-    did:webvh pivot and do not match this file. This file will be
-    re-pinned when 1.0.0-rc.1 is published to both registries.
+    All mappings hold for agent-did at tag v1.0.0-rc.5 (source_revision
+    76b4f7368f4b15376163fa83411669605815a3b9), published as npm
+    @agentdid/sdk 1.0.0-rc.5 and PyPI agent-did-sdk 1.0.0rc5. The wire
+    is frozen from rc.5 to 1.0.0; this file will be re-pinned at 1.0.0.
 
   related_threads:
-    - "Composition contract and conformance fixtures: https://github.com/edisonduran/agent-did/issues/30"
+    - "Composition contract implementation: https://github.com/edisonduran/agent-did/issues/257"
+    - "APS <-> Agent-DID interop and rotation mapping: https://github.com/NOSAI-Federation/agent-governance-vocabulary/issues/177"
     - "Workflow-edge identity in Microsoft Agent Framework: https://github.com/microsoft/agent-framework/issues/4842"
 
 
 crosswalk_metadata:
   authored_by: "@edisonduran"
   vocabulary_version: "0.2.0"
-  last_reviewed: "2026-11-01"
+  last_reviewed: "2026-12-05"
   change_log:
+    - date: "2026-12-05"
+      summary: >
+        Re-pin from d86b54d (1.0.0-rc.1 era) to tag v1.0.0-rc.5 (76b4f73).
+        No match type and no evidence state changes: entity_continuity stays
+        `inferable` (confirmed for crosswalk_evidence_states, #301). The
+        inference_basis now says what the SDK verifies: resolution and
+        importDidWebvhHistory check the SCID, the hash chain and the
+        controller-signed proofs, which the previous text said they did not;
+        a verified log can still be an older prefix. Other corrections for
+        rc.5: canonicalization_profile is jcs-rfc-8785 (RFC 8785 vectors run
+        in CI) instead of implementation-defined; the HTTP profile uses
+        standard RFC 9421 components, the `Agent-DID` header and a signed
+        `nonce` parameter; verifyHistoricalSignature is replaced by
+        verifySignatureAtTime; the rotation state machine, Agent Card
+        signing and the card-to-request check are implemented; verified
+        handoffs sign an RFC 8785 envelope with per-class message ages.
     - date: "2026-11-01"
       summary: >
         Refresh for vocabulary 0.2.0 and correction of the 2026-04-30 file.

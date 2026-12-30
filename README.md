@@ -1,6 +1,8 @@
 # Agent Governance Vocabulary
 
-Agent Governance Vocabulary is a common reference for agent-governance systems. It maps how different systems name identity, authority, trust, receipts, replay, and other governance signals onto one canonical set of terms, without asking anyone to rename their own system.
+AI agent systems use different names, schemas and signed records for identity, authorization, delegation, revocation, trust and evidence. Agent Governance Vocabulary is a vendor-neutral reference for comparing them. It maps how each system names these governance signals onto one canonical set of terms, without asking anyone to rename their own system, and it records where two systems differ as carefully as where they match.
+
+The repository is kept in the [Federation of Neutral Open-Source AI Infrastructure](https://github.com/NOSAI-Federation), a group of independent open-source projects. Its [shared principles](PRINCIPLES.md) and the [rules for changing shared files](SHARED-DECISIONS.md) are in this repository. Questions, proposals and requests for collaborators go to the [federation discussions](https://github.com/orgs/NOSAI-Federation/discussions).
 
 Every system names its own primitives, so the same signal travels under many labels. Here are five systems in this registry that issue what is canonically `behavioral_trust`, each under a different name:
 
@@ -40,6 +42,16 @@ The crosswalk matrix shows every crosswalk that declares signal types against th
 
 **Precedent:** the IANA JWT claim registry and JSON-LD `@context`. Each system keeps its internal code and its production envelope values. This repo provides the shared reference and the per-system mappings.
 
+## What a crosswalk does not establish
+
+A crosswalk row records how one system's name or record corresponds to a shared term, on the evidence basis the file states, which is either pinned public sources or the maintainer's own attestation. It does not establish any of the following.
+
+- That the system is secure or that its implementation is correct.
+- That two systems work together at runtime. Matching terms make systems comparable, and interoperation still has to be tested.
+- Conformance to an external standard.
+- Legal or regulatory compliance.
+- Membership in the federation or endorsement of the project. Listing is open to any system that meets the rules in [CONTRIBUTING.md](CONTRIBUTING.md), and taking part in shared decisions needs the project's own opt-in under [SHARED-DECISIONS.md](SHARED-DECISIONS.md).
+
 ## Who this is for
 
 - **Building a verifier or gateway** that consumes signals from more than one issuer: read `vocabulary.yaml` for the canonical names, then the crosswalk for each system you accept.
@@ -70,7 +82,7 @@ Renaming live signed envelope `type` values is explicitly out of scope - canonic
 
 Open a PR adding `crosswalk/<your-system>.yaml`. Use the match types from `vocabulary.yaml > crosswalk_match_types`. Partial match and non-equivalent-similar-label are encouraged - this layer exists to clarify differences, not hide them.
 
-See the [crosswalk matrix](https://nosai-federation.github.io/agent-governance-vocabulary/) for the system × signal-type match grid across the corpus. Run `npm run generate:matrix` to build it locally from your branch.
+See the [crosswalk matrix](https://nosai-federation.github.io/agent-governance-vocabulary/) for the system × signal-type match grid across the corpus, or [find systems by problem](https://nosai-federation.github.io/agent-governance-vocabulary/by-problem.html). Run `npm run generate:matrix` to build it locally from your branch.
 
 Committed contributors so far:
 
@@ -113,6 +125,8 @@ Committed contributors so far:
 - `crosswalk/soulboundrobots.yaml` - @rnwy
 - `crosswalk/sovereign-atom.yaml` - @AuthorPrime
 - `crosswalk/veritasacta.yaml` - @tomjwxf
+
+This contributor list is incomplete. The `crosswalk/` directory contains the current files, and the [crosswalk matrix](https://nosai-federation.github.io/agent-governance-vocabulary/) compares those that declare signal types and lists exclusions separately. Attribution appears in the individual files in different formats. A named system maintainer does not by itself establish authorship or endorsement of its crosswalk.
 
 ## Legacy descriptor overrides
 

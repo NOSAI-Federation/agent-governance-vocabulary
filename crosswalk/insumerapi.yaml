@@ -25,7 +25,7 @@ system:
   home: https://insumermodel.com
   spec: https://github.com/insumerapi/insumer-examples/blob/main/MULTI-ATTESTATION-SPEC.md
   jwks: https://insumermodel.com/.well-known/jwks.json
-  jwks_alt: https://api.insumermodel.com/v1/jwks  # same document, different URL
+  jwks_alt: https://api.insumermodel.com/v1/jwks  # same JSON, different serialization
   role: "Foundation layer of the multi-attestation envelope. Reads on-chain wallet state across 37 chains (31 EVM + Solana, XRPL, Bitcoin, Tron, Stellar, Sui) and issues evidence signed twice: ES256 and a post-quantum ML-DSA-65 signature. Wallet binding varies by endpoint; see signal_types.wallet_state.signed_shapes below."
   license: "Public API, key-gated. Free developer keys at https://insumermodel.com/developers/. Agent self-provisioning via POST /v1/keys/buy (an on-chain USDC payment plus a signature from the paying wallet; no prior account or auth required). /v1/attest, /v1/trust and /v1/trust/batch also accept an `Authorization: Wallet` SIWE envelope from a wallet holding the Insumer Access pass, or x402 pay-per-call in USDC on Base, Polygon, Arbitrum, Arc or Solana with no key at all."
 
@@ -82,41 +82,57 @@ signal_types:
 
     conformance_vectors:
       basis: publicly_verifiable
-      ref: "douglasborthwick-crypto/insumer-examples@8a0c38f77278ffa7b5d5d6d87e72685da99fd459"
+      ref: "insumerapi/insumer-examples@f32b8e28e5777818e6f574148f98614a4ebe6c00"
       source_path: "vectors/"
-      tree: "43bca3072b2d95fb08ef7408815ac4b48d90c415"
+      tree: "a20d755ea5b5504a86269145dba9cb0b1bac5ee5"
       discovery_copy: "https://insumermodel.com/.well-known/state-attestation-test-vectors.json"
-      discovery_copy_sha256: "f18511a416208fad861e7557e8203ece1376337712b1073e950833d848f774d5"
-      verified_at: 2026-09-18
+      discovery_copy_sha256: "9a3151746eab54281fbadcf4aae81ebc0325a81511cb1331e13b596483177bee"
+      verified_at: 2026-11-30
       verifier:
-        insumer-verify: "1.8.4"
+        insumer-verify: "1.9.2"
         "@noble/post-quantum": "0.7.1"
       key_material:
         jwks_snapshot: "vectors/jwks-2026-09-18.json"
         sha256: "506d8ee2b056c65d4267237209b1802e3376bd5e3b08e988158bdacb9fc7a244"
-        note: "Twelve of the 23 vectors, 11 to 22, resolve their keys from the live JWKS when they run; the other eleven verify against the key built into insumer-verify and fetch nothing. This snapshot is the key set the published verdicts were produced against, so they stay reproducible across a key rotation. It sits inside the pinned tree above."
+        note: "Nineteen of the 30 vectors, 11 to 22 and 24 to 30, resolve their keys from the live JWKS when they run; the other eleven verify against the key built into insumer-verify and fetch nothing. This snapshot is the key set the published verdicts were produced against, so they stay reproducible across a key rotation. It sits inside the pinned tree above. On 2026-11-30 the document at system.jwks was byte-identical to it; the one at system.jwks_alt parsed to the same JSON in a different serialization, so its digest differs."
       verification: >-
-        At the pinned revision the directory holds 23 vectors, 8 envelope fixtures, run.mjs,
+        At the pinned revision the directory holds 30 vectors, 8 envelope fixtures, run.mjs,
         check-well-known.mjs, the package.json and lockfile pinning the verifier versions above,
-        and the JWKS snapshot named above. Eleven of the 23 are issuer responses saved exactly as
-        the API returned them (01 to 07, 12, 13, 17, 18); the other twelve are derived from those,
-        eleven by a deliberate edit to the signed bytes or to the labelling around them and the
-        twelfth (16) by presenting vector 01 under different verifier options. Under the pinned
-        versions, installed with npm ci from the lockfile, `node run.mjs` reports 23/23 vectors
-        matching their stated expectations and `node check-well-known.mjs` reports the discovery
-        copy identical to the directory on every signed field. That run is the issuer's own
-        reference verifier agreeing with the issuer's stated expectations rather than an
-        independent confirmation; the bytes, the options, the expected verdicts and the reasoning
-        behind each are published, so a third party can write their own verifier against them and
-        contradict any of it. Eleven of the 23 must be refused: 08, 09, 10, 11, 14, 15, 16, 19,
-        20, 21 and 23. The predicate is at least one expected false in `checks` outside `expiry`.
-        Every vector expects `expiry: false`, because every published vector is past its freshness
-        window, so that verdict does not separate them. `attestation.pass` is excluded: 02 and 05
-        expect a signed false about the wallet, which is a verdict rather than a verification
-        failure. Vector 22 is not among the eleven either; outside `expiry` it carries no expected
-        false, and its companion reports unverifiable, which is reported without refusing the
-        artifact. Cited as the fresh evidence for the 2026-09-12 re-date of
-        signal_types.wallet_state in vocabulary.yaml (issue #164, filed as PR #166).
+        and the JWKS snapshot named above. Eleven of the 30 are whole API responses as of the day
+        each was issued (01 to 07, 18, 26, 28, 29); 01 to 07 date from 2026-08-28, before post-quantum
+        signing, and carry no pqSig or pqKid. What the signatures cover can be checked; that no
+        unsigned member is missing is the issuer's statement. Three more (12, 13,
+        17) carry issuer-signed bytes unaltered but are not whole responses: 12 and 13 lack the
+        unsigned meta.creditsRemaining, and 17 lacks that and holds only the jwt and pqJwt of its
+        response. The 2026-09-18 version of this block described those three as saved exactly as
+        returned, which was wrong; their signed bytes and verdicts are unchanged. The other sixteen
+        are derived from those fourteen, fifteen by a deliberate edit to the signed bytes or to the
+        labelling around them and the sixteenth (16) by presenting vector 01 under different
+        verifier options. Under the pinned versions, installed with npm ci from the lockfile,
+        `node run.mjs` reports 30/30 vectors matching their stated expectations and
+        `node check-well-known.mjs` reports the discovery copy identical to the directory on every
+        response, options, recompute and expected block. That run is the issuer's own reference
+        verifier agreeing with the issuer's stated expectations rather than an independent
+        confirmation; the bytes, the options, the expected verdicts and the reasoning behind each
+        are published, so a third party can write their own verifier against them and contradict
+        any of it. Fifteen of the 30 must be refused: 08, 09, 10, 11, 14, 15, 16, 19, 20, 21, 23,
+        24, 25, 27 and 30. The predicate is at least one expected false in `checks` outside
+        `expiry`. Every vector expects `expiry: false`, because every published vector is past its
+        freshness window, so that verdict does not separate them. `attestation.pass` is excluded:
+        02, 05 and 28 expect a signed false about the wallet, which is a verdict rather than a
+        verification failure. Vector 22 is not among the fifteen either; outside `expiry` it
+        carries no expected false, and its post-quantum signature reports unverifiable, which is
+        reported without refusing the artifact. Scope: of the ten condition types under `endpoints`
+        below, the attestation vectors exercise three, token_balance (01 to 17, 19, 20, 22 to 28
+        and 30), nft_ownership (28 and 30) and farcaster_id (28 to 30); the other seven have no
+        vector in this set. Two vectors are trust profiles (18 and 21). Since the 2026-09-18 pin
+        (23 vectors, insumer-verify 1.8.4), 24 to 30 were added, and the expected blocks of 11 and
+        19 were restated to the verdicts insumer-verify reports from 1.9.2, where an unresolvable
+        kid (11) or a missing one (19) fails only the signature verdict outside `expiry`; both are
+        still refused. Ten other vectors (07, 12 to 17, 21 to 23) changed only in description or
+        note. The ref and tree are the evidence; discovery_copy_sha256 is an observation of a
+        mutable URL on verified_at. Cited as the fresh evidence for the 2026-11-30 re-date of
+        signal_types.wallet_state in vocabulary.yaml.
 
     endpoints:
       - path: POST /v1/attest
@@ -337,6 +353,6 @@ gaps:
 crosswalk_metadata:
   authored_by: "@douglasborthwick-crypto"
   vocabulary_version: "0.2.0"   # every signal type in vocabulary.yaml at d7cfbbe (16) has a row; the six this file had no row for were added 2026-10-29
-  last_reviewed: "2026-10-30"   # header, system, the wallet_state block, descriptor dimensions and gaps re-checked 2026-10-29; on 2026-10-30 the review changes (post-quantum verifier clause, EIP-7702 wording, the governance_attestation and bilateral_receipt near misses) and the no_mapping rows, which now describe InsumerAPI only; replay classes stated per condition type (replay_notes, optional_modes); the conformance_vectors block is unchanged since 2026-09-18
+  last_reviewed: "2026-10-30"   # header, system, the wallet_state block, descriptor dimensions and gaps re-checked 2026-10-29; on 2026-10-30 the review changes (post-quantum verifier clause, EIP-7702 wording, the governance_attestation and bilateral_receipt near misses) and the no_mapping rows, which now describe InsumerAPI only; replay classes stated per condition type (replay_notes, optional_modes); the conformance_vectors block was re-pinned on 2026-11-30 (its previous pin was 2026-09-18), and nothing else in the file was re-checked that day
   next_revisions:
     - "Follow-up PR to reconcile `wallet_binding` canonical term (when added) with the A2A#1628 `subject_binding` three-state model (`wallet_bound` / `wallet_acknowledged` / `reference`), alongside the two-category wallet-binding taxonomy in MULTI-ATTESTATION-SPEC.md §2.5."
