@@ -40,7 +40,7 @@ system:
     ctef_version: "v0.3.1"
     canonicalization: "implementation-defined (staged): data_hash = sha256hex(JSON.stringify({action, agent_id, data, timestamp}) in insertion order); hash_receipt digest = sha256hex(JCS RFC 8785 of the hash receipt); compound_digest = sha256hex(hash_receipt_digest || memo_digest || action_ref || timestamp) as ASCII hex/string concatenation; Ed25519 signs the raw 32 digest bytes. JCS covers one stage only."
     signature_alg: "EdDSA / Ed25519 (raw digest bytes)"
-    did_resolution: "self-hosted DID resolution HTTP(S) endpoint (did:web + did:agentid) — GET https://getagentid.dev/1.0/identifiers/{did}; W3C did-extensions registration pending (w3c/did-extensions#762)"
+    did_resolution: "self-hosted DID resolution HTTP(S) endpoint (did:web + did:agentid) — GET https://getagentid.dev/1.0/identifiers/{did}; did:agentid registered in the W3C DID Extensions list (w3c/did-extensions#762, merged 2026-11-03)"
 
 license: Apache-2.0
 

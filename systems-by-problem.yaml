@@ -48,3 +48,7 @@ systems:
     headings: [evidence-and-receipts, commerce]
     confirmed_by: babyblueviper1
     confirmation: https://github.com/NOSAI-Federation/agent-governance-vocabulary/issues/294#issuecomment-7241531549
+  - crosswalk: crosswalk/vate.yaml
+    headings: [evidence-and-receipts]
+    confirmed_by: Poke-nushi
+    confirmation: https://github.com/NOSAI-Federation/agent-governance-vocabulary/issues/294#issuecomment-7234114279
