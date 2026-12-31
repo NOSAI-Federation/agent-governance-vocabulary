@@ -1,0 +1,337 @@
+# crosswalk/hol-guard.yaml
+#
+# HOL Guard native approvals, hook decision receipts, effect log, mission
+# grants and Guarded Repository attestation -> Agent Governance Vocabulary
+#
+# Mapped artifact: hashgraph-online/hol-guard
+# @ e5fdd7329892e18d8fbe87cd10eb4ad897f329f6 (main, 2026-12-24, latest
+# release tag v3.63.0). Read in full unless a range is given:
+#   - docs/guard/approval-binding-tuple.md
+#   - docs/guard/contracts/native-hook-decision-receipt-persistence.v1.md
+#   - docs/guard/mission-grants.md, docs/guard/presence-authorization.md,
+#     docs/guard/guarded-repository-attestation.md
+#   - docs/guard/effect-log.md
+#   - src/codex_plugin_scanner/guarded_repository_evidence.py, lines 1 to 125,
+#     and the attest step of guarded-repository/action.yml
+#   - One emitted Guarded Repository attestation, from
+#     hashgraph-online/hol-guard-plugin run 41500994584 (2026-11-02, a
+#     HOL-owned repository). The statement was decoded. The signature,
+#     certificate identity and log entry were verified with sigstore-js 4.0.0,
+#     and a changed payload and a wrong identity were rejected.
+#   - docs/guard/approval-invariant.md, in part
+#   - rust/crates/guard-contracts/src/native_hook_receipt.rs
+#   - src/codex_plugin_scanner/guard/store_native_decision_receipts.py, the
+#     table definition, and rust/crates/guard-runtime/src/
+#     guard_store_native_receipts.rs, the column list
+#   - rust/crates/guard-contracts/src/approval_contracts.rs, lines 255 to 400
+#   - rust/crates/guard-contracts/src/workflow_capability.rs, lines 1 to 220
+#     and the WorkflowCapabilityClaim struct
+#   - rust/crates/guard-contracts/src/workflow_capability_transitions.rs,
+#     lines 1 to 64 and sign_authority_transition
+#   - rust/crates/guard-runtime/src/approval.rs, lines 94 to 464
+#   - rust/crates/guard-egress-broker/src/audit_chain.rs, lines 1 to 90,
+#     audit_log.rs, lines 1 to 34 and 200 to 290, and the Event struct in
+#     audit.rs
+#
+# Not mapped here: approval V4 (WebAuthn) beyond its module comment, Always
+# allow and other saved decisions, organization effect rules, the scanner,
+# cloud sync and MDM contracts.
+#
+# This is a third-party crosswalk drafted by aeoess (maintainer of this
+# registry), not by the HOL Guard maintainers. It is offered for them to
+# correct or confirm. Inclusion does not indicate adoption or endorsement.
+
+system:
+  name: HOL Guard
+  short_name: hol-guard
+  home: https://hol.org
+  spec: https://github.com/hashgraph-online/hol-guard/blob/e5fdd7329892e18d8fbe87cd10eb4ad897f329f6/docs/guard/approval-binding-tuple.md
+  spec_version: "v3.63.0 line, ApprovalArtifactV3, guard-native-hook-decision-receipt.v1, hol-guard.workflow-capability.v1"
+  repo: https://github.com/hashgraph-online/hol-guard
+  implementation: "Rust decision edge and resident (rust/crates), with a Python CLI and control plane. PyPI package hol-guard."
+  role: >
+    A local guard for AI coding agents. A resident process on the user's
+    machine decides on tool calls before they run, holds some of them for a
+    person, and records what it decided. "A native approval
+    (`ApprovalArtifactV3`) authorizes one reviewed pre-tool request"
+    (approval-binding-tuple.md).
+  identity_layer: >
+    Local keys. An approval names a key_id and is checked against the
+    approval public key the resident stores. Bindings name an installation,
+    a device and a harness session by digest. A presence device is a pinned
+    P-256 public key. No agent identity beyond the harness and session was
+    found in the records read.
+  upstream_license: "Apache-2.0 per the repository metadata and PyPI."
+
+license: Apache-2.0
+
+maintainer:
+  mapped_system_maintainer:
+    github: kantorcodes
+    project: hashgraph-online/hol-guard (Michael Kantor, President of HOL per his GitHub profile)
+    confirmed_at: null
+  crosswalk_contributor:
+    github: aeoess
+    author: Tymofii Pidlisnyi
+  third_party_authored: true
+
+# signature_capability: approvals are signed with Ed25519
+# (NATIVE_APPROVAL_INTEGRITY_ALGORITHM), which is classical. The effect log
+# and mission grants use HMAC-SHA256, a keyed MAC and not a signature. Hook
+# decision receipts are not signed.
+# canonicalization: canonical_json_bytes in the policy snapshot crate, a rule
+# defined by the project, over the artifact without its integrity member and
+# after a domain separator.
+# hash_family: SHA-256 for decision_id, request and policy digests, and the
+# transition chain.
+system_attributes:
+  signature_capability: classical
+  canonicalization_profile: implementation-defined
+  hash_family: sha-256
+
+# Search basis for every no_mapping row below: the files listed as read in
+# the header, at e5fdd73. A no_mapping row states that those files were
+# searched and no corresponding field or record was found. It is not a claim
+# about HOL Guard outside them.
+
+signal_types:
+
+  governance_attestation:
+    canonical: governance_attestation
+    internal: "ApprovalArtifactV3, Ed25519-signed approval of one pre-tool request"
+    match: false_analog
+    evidence: emitted
+    source_path: "rust/crates/guard-contracts/src/approval_contracts.rs, struct ApprovalArtifactV3 (approved_action, policy_generation, policy_digest, rule_digest, integrity)"
+    notes: >
+      The shape is close: a signed object about one action that names the
+      policy in force. The question is different. The artifact gives
+      permission for a request that policy held for review. It does not
+      state that the request satisfied the policy. The policy digest inside
+      it identifies the policy and doesn't by itself show that the policy was
+      met. A requirement can also be that a person approves, and then an
+      approval is evidence for it. This artifact doesn't say that such a
+      requirement applied or was satisfied. A consumer that reads it as a
+      compliance statement would read more into it than was signed.
+      What it does carry well is binding. Every field sits inside the
+      signature, and "the resident compares each field with its own
+      derivation rather than trusting the artifact".
+
+  security_posture:
+    canonical: security_posture
+    internal: "Guarded Repository attestation, a GitHub-signed provenance attestation over scan evidence for one commit"
+    match: partial
+    evidence: referenced
+    resolution_path: "in-toto statement subject[0], guarded-repository-evidence.json with its sha256 digest"
+    resolution_note: "The posture values (score, grade, maximum severity, finding count, scanner version and profile) are in the evidence file and not in the signed statement. The attestation gives only the digest of that file. A reader needs the file itself, and the workflow has no step that publishes it as a build artifact."
+    notes: >
+      Provisional. One emitted attestation was inspected. Its subject is the
+      evidence file, and its provenance statement identifies the repository,
+      commit and workflows associated with its production. The attestation
+      signature was verified for the HOL workflow identity, with its
+      transparency log entry. The evidence file itself was not available, so
+      its digest was not checked against a file.
+
+      The posture values are contained in the referenced evidence file rather
+      than directly in the attestation. A verifier needs that file, a matching
+      digest and successful verification of the attestation.
+
+      The mapping is partial because wallet based discovery was not found in
+      the material reviewed. Availability of the referenced evidence to an
+      independent verifier also remains unconfirmed.
+
+      Registry issue #254 concerns whether a partial mapping may lack a
+      required property. The classification may change when that question is
+      resolved.
+
+      The assessment concerns a repository artifact. It does not establish
+      the security posture of the running guard. The project says the same of
+      its claim: "It does not mean vulnerability-free and does not prove
+      runtime protection." Open question q3.
+
+  bilateral_receipt:
+    canonical: bilateral_receipt
+    match: no_mapping
+    notes: "One signer per approval. A presence assertion and the resident's own record are separate objects, and no record carries two parties' signatures over one preimage."
+
+  settlement_witness:
+    canonical: settlement_witness
+    match: no_mapping
+    notes: "No settlement or payment concept in the search basis."
+
+  trust_verification:
+    canonical: trust_verification
+    match: no_mapping
+    notes: "A pinned presence device identifies a device for approvals. No verification status of an agent's identity is recorded."
+
+  behavioral_trust:
+    canonical: behavioral_trust
+    match: no_mapping
+    notes: "No scored assessment of agent behavior over time in the search basis."
+
+  compliance_risk:
+    canonical: compliance_risk
+    match: no_mapping
+    notes: "Risk classes are labels on a prompt or action. No scored exposure assessment of a counterparty."
+
+  reasoning_integrity:
+    canonical: reasoning_integrity
+    match: no_mapping
+    notes: "The hook decision receipt is about one action and is not signed, so it is not an attestation."
+
+  cognitive_attestation:
+    canonical: cognitive_attestation
+    match: no_mapping
+    notes: "No reasoning commitment in the search basis."
+
+  peer_review:
+    canonical: peer_review
+    match: no_mapping
+    notes: "No delegator attestation of task completion."
+
+  job_performance:
+    canonical: job_performance
+    match: no_mapping
+    notes: "No outcome assessment in the search basis."
+
+  completion_ratio:
+    canonical: completion_ratio
+    match: no_mapping
+    notes: "No completion measure in the search basis."
+
+  entity_continuity:
+    canonical: entity_continuity
+    match: no_mapping
+    notes: "resident_epoch does the opposite on purpose. It is regenerated on every start and makes an approval useless after a restart."
+
+  passport_grade:
+    canonical: passport_grade
+    match: no_mapping
+    notes: "The scan grade is about a repository, not an agent's standing."
+
+  wallet_state:
+    canonical: wallet_state
+    match: no_mapping
+    notes: "No wallet concept in the search basis."
+
+  wallet_intelligence:
+    canonical: wallet_intelligence
+    match: no_mapping
+    notes: "No wallet concept in the search basis."
+
+decision_trajectory:
+  decision_lineage:
+    canonical: decision_lineage
+    internal: "sandbox effect log, one JSON record per connection with seq, prev and mac"
+    match: partial
+    evidence: emitted
+    source_path: "rust/crates/guard-egress-broker/src/audit_chain.rs, seal (seq, prev, mac), over the Event fields in audit.rs (session, route, refusal, host, port, effect, phase)"
+    notes: >
+      "A record holds what the broker decided, not what the command sent"
+      (effect-log.md). Records are ordered, and each names the one before
+      it, which is the canonical shape. The chain supports integrity checks
+      over the retained records under its verification assumptions. It does
+      not establish that every relevant event was recorded or retained.
+      "The oldest record kept anchors the chain: what rotated away before it
+      cannot be checked" (audit_chain.rs). An opening record has to be written before the broker
+      connects, but for other records "a failed write of one is dropped"
+      (audit_log.rs).
+
+      Partial on five points. (1) prev is the previous record's MAC, not a
+      content hash. "Anyone who can read it can forge records"
+      (audit_chain.rs, about the key), so only a party holding the
+      resident's key can check the chain. (2) The chain is for one Guard
+      home and covers every session there, not the decisions about one
+      agent. (3) It covers sandbox connections. Hook decisions are stored
+      separately, one row for each decision_id, and the stored columns hold
+      no signature over the receipt and no reference to an earlier one. (4)
+      At most two files are kept and the oldest records go first. (5) The
+      effect log does not identify the version of the behavioral baseline
+      against which each decision was evaluated, as required by the
+      vocabulary's baseline_revision annotation.
+
+      A second chain exists for mission grants. Each issue, claim and
+      revocation is an authority transition that names the previous one by
+      SHA-256 under an HMAC. It is a history of a grant's use, not of
+      decisions about an agent, so it is not used for this row.
+
+  baseline_revision:
+    canonical: baseline_revision
+    internal: "policy_generation, policy_digest and rule_digest in guard-native-hook-decision-receipt.v1"
+    match: partial
+    evidence: emitted
+    source_path: "rust/crates/guard-contracts/src/native_hook_receipt.rs, struct NativeHookDecisionReceiptV1 (policy_generation, policy_digest, rule_digest)"
+    notes: >
+      Every hook decision receipt carries a policy generation, and the
+      policy and rule digests when present, beside the decision.
+      Where the relevant policy identifiers are present, identical verdicts
+      can be distinguished by the policy under which they were issued, which
+      is the purpose of the canonical term. The same three values are signed
+      inside an approval, and "an approval issued under one policy
+      generation cannot run under another" (approval-binding-tuple.md).
+
+      What does not carry over. The canonical term is a behavioral baseline
+      and this is a policy snapshot. The receipt is not signed. decision_id
+      is a SHA-256 over the receipt's identity fields, which detects a
+      changed field and does not show who wrote it. policy_digest and
+      rule_digest are optional in the struct. Receipts can also be lost
+      under load or storage failure, which the contract states openly:
+      "Loss of evidence is explicitly degraded".
+
+  divergence_signal:
+    canonical: divergence_signal
+    match: no_mapping
+    notes: "No measured deviation from a baseline in the search basis."
+
+  trust_velocity:
+    canonical: trust_velocity
+    match: no_mapping
+    notes: "No trust score in the search basis."
+
+# Drafter's reading, each value with its basis, open to correction.
+descriptor_dimensions:
+  native_approval:
+    enforcement_class: binding
+    note_enforcement: "The resident checks the approval against the request it is about to run, field by field, before the approval can take effect."
+    validity_temporal: at_processing
+    note_validity: >
+      Checked twice, when the harness retries (validate) and next to
+      execution (consume). The lifetime is at most 15 minutes
+      (NATIVE_APPROVAL_MAX_TTL_MS), and a policy push between the two steps
+      invalidates the claim.
+    refusal_authority: verifier
+    note_refusal: "The resident verifies and refuses. \"Python, the CLI and the dashboard only carry the artifact; none of them decides whether it matches.\""
+    invariant_survival: pre_action
+
+  hook_decision_receipt:
+    enforcement_class: advisory
+    note_enforcement: "The receipt records a decision already made by the Rust edge. Its persistence \"is not an authority input for later hook decisions\"."
+    validity_temporal: at_issuance
+    note_replay: "No replay_class is assigned. The receipt holds digests and bounded codes, never the raw payload. Registry criteria are under discussion in #255 and #267."
+
+  mission_grant:
+    enforcement_class: binding
+    validity_temporal: windowed
+    note_validity: "A grant has a use count of 1 to 50 and expires at most 24 hours from issue. It can be revoked."
+    note_scope: "One effect class on one target. \"A grant never names a whole class, a wildcard or a prefix.\""
+
+hol_guard_specific_terms:
+  approval_artifact: "ApprovalArtifactV3, a signed single-use approval bound to installation, session, event, action, policy generation, nonce and continuation. [signed approval]"
+  approval_receipt: "ApprovalReceiptV3, returned by validate and consume with phase, decision, reason_code and nonce_digest. No signature field was found in the constructor read (approval.rs). [decision record]"
+  hook_decision_receipt: "guard-native-hook-decision-receipt.v1, one per supported PreToolUse or PostToolUse decision. [decision record]"
+  mission_grant: "A pre-approval by a person for one named held effect, stored as a workflow capability under HMAC-SHA256, issued only with a presence assertion for its exact terms. [standing grant]"
+  presence_assertion: "A signature by a pinned device over a challenge that names the review, the choice and the effect. [approval evidence]"
+  allow_once_always_allow: "The two answers offered on every review. Always allow is saved against the command's hash or the effect key. [decision, standing grant]"
+  effect_log: "The sandbox broker's chained log of connections. [decision record]"
+
+open_questions:
+  q1: >
+    Hook decision receipts are stored as individual records, with no
+    signature over the receipt and no link to an earlier one. Are they meant
+    for use inside Guard only, or should someone outside the machine be able
+    to check them?
+  q2: >
+    Is the effect log meant to be checked by anyone outside the machine, for
+    example after an export, or only by the resident that holds the key?
+  q3: >
+    Is it right to map the Guarded Repository attestation here at all, or
+    would the maintainers keep the crosswalk to the runtime?
