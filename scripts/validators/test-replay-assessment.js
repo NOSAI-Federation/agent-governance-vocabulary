@@ -54,6 +54,7 @@ const ROOT = path.resolve(__dirname, '..', '..')
 const VALIDATOR = path.join(ROOT, 'scripts', 'validate-crosswalks.js')
 const VALIDATOR_SRC = fs.readFileSync(VALIDATOR, 'utf8')
 const MATCH_TYPES_SRC = fs.readFileSync(path.join(ROOT, 'scripts', 'match-types.js'), 'utf8')
+const REPO_PATH_SRC = fs.readFileSync(path.join(ROOT, 'scripts', 'repo-path.js'), 'utf8')
 // The node_modules directory js-yaml was loaded from (…/node_modules/js-yaml/…).
 const YAML_NODE_MODULES = (() => {
   const parts = require.resolve('js-yaml').split(path.sep)
@@ -127,6 +128,7 @@ function runWithRoot(vocabText, yamlText, validatorSrc = VALIDATOR_SRC, baseVoca
     fs.mkdirSync(path.join(base, 'scripts'), { recursive: true })
     fs.writeFileSync(path.join(base, 'scripts', 'validate-crosswalks.js'), validatorSrc, 'utf8')
     fs.writeFileSync(path.join(base, 'scripts', 'match-types.js'), MATCH_TYPES_SRC, 'utf8')
+    fs.writeFileSync(path.join(base, 'scripts', 'repo-path.js'), REPO_PATH_SRC, 'utf8')
     if (baseVocabText !== null) fs.writeFileSync(path.join(base, 'vocabulary.yaml'), baseVocabText, 'utf8')
     return exec(path.join(base, 'scripts', 'validate-crosswalks.js'), [dir])
   } finally {
@@ -607,6 +609,7 @@ for (const [label, value, shown] of [
       fs.mkdirSync(path.join(tmp, 'crosswalk'))
       fs.writeFileSync(path.join(tmp, 'scripts', 'validate-crosswalks.js'), VALIDATOR_SRC, 'utf8')
       fs.writeFileSync(path.join(tmp, 'scripts', 'match-types.js'), MATCH_TYPES_SRC, 'utf8')
+      fs.writeFileSync(path.join(tmp, 'scripts', 'repo-path.js'), REPO_PATH_SRC, 'utf8')
       fs.writeFileSync(path.join(tmp, 'vocabulary.yaml'), LENIENT_VOCAB, 'utf8')
       fs.writeFileSync(path.join(tmp, 'crosswalk', FIXTURE_NAME), CASE1, 'utf8')
       const noArg = exec(path.join(tmp, 'scripts', 'validate-crosswalks.js'), [])
