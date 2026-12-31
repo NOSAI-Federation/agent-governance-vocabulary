@@ -802,12 +802,11 @@ crosswalk_match_type_aliases:
 # `unspecified` rather than failing, so later states can be added without a
 # breaking change.
 crosswalk_evidence_states:
-  status: proposed
-  review_by: "2026-12-08"
-  review_exception: "Temporary exception, issue #301: review_by moved from 2026-11-30 to 2026-12-08 so validation passes while the review of this entry is open. This is not a re-date on fresh evidence and not a decision on promotion."
+  status: canonical
   promotion_trigger: >
     Two or more crosswalks from independently maintained systems declare an
     evidence state, and at least one declares a state other than `emitted`.
+  promotion_evidence: 'Promoted at the 2026-12-08 review in issue #301. The trigger asks for two crosswalks from independently maintained systems that declare an evidence state, at least one of them other than emitted. crosswalk/agent-did.yaml declares entity_continuity as inferable, confirmed by its maintainer on 2026-12-05 at v1.0.0-rc.5 (issue #301). crosswalk/uibc.yaml declares governance_attestation as emitted, confirmed by its maintainer on 2026-12-03 (issue #301). The review asked the agent-did and universal-trust-adapter maintainers to confirm their inferable rows. The universal-trust-adapter row is not counted because it was not confirmed, and the two confirmed rows meet the trigger as written.'
   states:
     emitted:
       definition: "The artifact carries the value as a field. A verifier reads it without computing anything or fetching anything."
