@@ -60,10 +60,30 @@ record_profiles:
 
 descriptor_dimensions:
   enforcement_class: binding
-  validity_temporal: windowed
+  validity_temporal: at_issuance
+  note_validity: >
+    Per-action receipt, not a signal collected over an observation window:
+    validity is established when the issuer signs the execution receipt, and
+    the authorization validity period (validUntil) is an input the
+    issuance-time compliance assessment checks, not a declared
+    observation_window. "windowed" was an earlier reading; corrected after
+    the maintainer's question on PR #346.
   refusal_authority: verifier
   invariant_survival: pre_action
-  replay_class: full_replay
+  replay_class: decision_replay
+  replay_class_assessment: unassessed
+  note_replay: >
+    From the recorded evidence alone a reader can recompute the compliance
+    verdict against the recorded execution observation: the EIP-712 principal
+    signature and the Ed25519 issuer signature verify, authorizationHash and
+    executionHash recompute, the exact-call binding (chainId, target,
+    calldataHash, transactionValue) re-checks, and the limit comparison
+    re-derives the same status and reason codes. The governed action itself
+    is not replayable: the execution observation is a recorded input with
+    observationSource "fixture", independentlyVerifiedChainExecution false
+    and realTransactionSent false, so nothing re-observes or re-executes the
+    original transfer. "full_replay" was an earlier reading; corrected after
+    the maintainer's question on PR #346.
   governed_action_class: transfer
   measurement_point: mutation_boundary
 
