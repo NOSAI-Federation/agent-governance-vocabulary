@@ -1,8 +1,8 @@
 # Workflows, the code CI runs, its dependencies and the access list
-# are assigned to the owner for review. Everything else follows
+# are assigned to the owner and to @Poke-nushi for review. Everything else follows
 # CONTRIBUTING.md and SHARED-DECISIONS.md.
-/.github/ @aeoess
-/scripts/ @aeoess
-/package.json @aeoess
-/package-lock.json @aeoess
-/MAINTAINERS.md @aeoess
+/.github/ @aeoess @Poke-nushi
+/scripts/ @aeoess @Poke-nushi
+/package.json @aeoess @Poke-nushi
+/package-lock.json @aeoess @Poke-nushi
+/MAINTAINERS.md @aeoess @Poke-nushi
