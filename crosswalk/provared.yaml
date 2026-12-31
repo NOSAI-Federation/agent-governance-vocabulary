@@ -334,6 +334,7 @@ descriptor_dimensions:
     validity_temporal: at_issuance
     invariant_survival: post_action
     replay_class: decision_replay
+    replay_class_assessment: unassessed
     note_replay: >
       Every finding of section 8 can be recomputed from the book (the slip,
       the stubs, passes, cancellations and time-stamps), except that

@@ -393,6 +393,7 @@ descriptor_dimensions:
   refusal_authority: issuer
   invariant_survival: post_action
   replay_class: fingerprint_only
+  replay_class_assessment: unassessed
   measurement_point: session_boundary
   notes: |
     validity_temporal: iat is issued-at for the record and appraisal.timestamp is

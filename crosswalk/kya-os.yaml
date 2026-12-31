@@ -295,6 +295,7 @@ descriptor_dimensions:
       decision was recorded, not whether the authorization still held when
       the tool acted.
     replay_class: fingerprint_only
+    replay_class_assessment: unassessed
     note_replay: >
       The proof carries SHA-256 digests of the request and response, not
       their content, and a delegationRef, not the credential. A verifier

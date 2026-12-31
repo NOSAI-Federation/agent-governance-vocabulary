@@ -350,6 +350,7 @@ descriptor_dimensions:
       delegation to an agent backed by the scanned artifact.
 
     replay_class: decision_replay
+    replay_class_assessment: unassessed
     replay_notes: >
       Given the JWS attestation + JWKS, any verifier can replay the
       signature decision offline and confirm the score/tier/findings

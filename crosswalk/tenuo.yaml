@@ -340,6 +340,7 @@ descriptor_dimensions:
     invariant_survival: post_action
     note_invariant: "Signed at decision time, retained after. 'A signed receipt is proof of what the verifier decided' (docs/security.md)."
     replay_class: decision_replay
+    replay_class_assessment: unassessed
     note_replay: >
       The receipt carries the warrant chain (key 2), the PoP signature
       (key 8) and commitments to arguments (key 7), host policy (key 11),

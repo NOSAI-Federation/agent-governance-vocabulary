@@ -255,6 +255,7 @@ descriptor_dimensions:
       future cross-system replay.
 
     replay_class: decision_replay
+    replay_class_assessment: unassessed
     note_replay: >
       decision_replay: consumers can verify and correlate signed
       TrailRecords by action_ref and delegation_ref. Confirmed by

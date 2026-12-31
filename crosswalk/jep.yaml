@@ -153,6 +153,7 @@ descriptor_dimensions:
   refusal_authority: "verifier"  # A verifier can refuse to accept an invalid JEP event or an event that has not reached the required validation level. JEP-Core does not decide refusal of the underlying target action.
   invariant_survival: "permanent"  # Event hashes and signatures preserve payload-integrity commitments over time, subject to archival assumptions and cryptographic algorithm status.
   replay_class: "decision_replay"  # A verifier can replay protocol validation of the signed decision event, but not necessarily reconstruct the full external decision context.
+  replay_class_assessment: unassessed
   governed_action_class: "compose"  # JEP composes judgment-event records and reference chains. It does not govern execution of the underlying target action.
 
 # -----------------------------------------------------------------------------

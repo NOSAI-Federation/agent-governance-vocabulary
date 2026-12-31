@@ -504,6 +504,7 @@ descriptor_dimensions:
     refusal_authority: issuer          # Cursor enforces; team-admin / MDM raises the floor
     invariant_survival: during_action  # constraints active during agent execution
     replay_class: fingerprint_only     # the config file is reproducible; runtime evidence is not separately signed
+    replay_class_assessment: unassessed
     governed_action_class: read        # sandbox covers read / write / transfer through the same posture; primary listed
 
   trust_verification:
@@ -512,6 +513,7 @@ descriptor_dimensions:
     refusal_authority: shared          # Cursor + IdP share authority over the session
     invariant_survival: during_action  # session-bound
     replay_class: fingerprint_only
+    replay_class_assessment: unassessed
     governed_action_class: delegate    # SSO/SCIM is the precondition for downstream agent delegation
 
 
