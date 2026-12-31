@@ -55,24 +55,26 @@ classification_model:
 
 # Per-protocol re-verification date. The domain_incubation sunset is
 # measured from the stalest date, so this file is only as fresh as its
-# oldest column. Second re-verification pass 2026-10-15 under
-# CONTRIBUTING Gate 3 (every system re-pinned, every cell re-read at the
-# new pin, per-cell results recorded in the re-verification PR). Earlier
-# dates (2026-07-13) and classifications stay in git history. Stalest
-# date 2026-10-15, 90-day sunset 2027-01-13.
+# oldest column. Third re-verification pass 2026-12-27 under
+# CONTRIBUTING Gate 3 (current upstream reference pinned for every system,
+# every cell reviewed against it, results recorded in the re-verification
+# PR). Earlier dates (2026-07-13, 2026-10-15) and classifications stay in
+# git history. Stalest date 2026-12-27, 90-day sunset 2027-03-27.
 verified_at:
-  x402: 2026-10-15    # v2 spec + exact/auth-capture schemes (auth-capture v1.1 paymentFlow); facilitator API
-  ap2:  2026-10-15    # v0.2.0 specification.md + flows.md + payment_mandate.md (no newer release)
-  acp:  2026-10-15    # 2026-04-17 OpenAPI + OpenRPC + delegate_payment RFC (main moved only in unreleased changelog, examples and spec files)
-  mpp:  2026-10-15    # draft-httpauth-payment-01 + charge and subscription intents (main), PR #226 closed unmerged
-  ucp:  2026-10-15    # v2026-08-25 checkout + order specs (REST + MCP), payment extensions
+  x402: 2026-12-27    # v2 spec + exact/auth-capture schemes, facilitator API. New since the last pin: clearing scheme, optional multi-payee splits in exact
+  ap2:  2026-12-27    # v0.2.0, same pin (no newer release, docs/ap2 unchanged on main)
+  acp:  2026-12-27    # 2026-04-17 OpenAPI + OpenRPC + delegate_payment RFC, same pin (nothing changed upstream)
+  mpp:  2026-12-27    # draft-httpauth-payment-01 + charge intent (main), subscription still the only other intent
+  ucp:  2026-12-27    # v2026-08-25 at its re-cut commit, checkout + order + payment pages unchanged
 
 # Pinned upstream references. Each protocol is pinned to an immutable
 # ref (release tag with commit, or commit SHA); MPP is pinned by commit
 # SHA, never a rolling tag, because it is draft. upstream_stability
 # records how settled each ref is. The commit is the authority: UCP
 # release tags are re-cut for backports (v2026-04-08 now resolves to
-# a25a4a24, not the a2d8bf0b this file pinned on 2026-07-13).
+# a25a4a24, not the a2d8bf0b this file pinned on 2026-07-13, and
+# v2026-08-25 now resolves to 87dd4b1f, not the commit pinned on
+# 2026-10-15).
 upstream_references:
   ap2:
     ref: "google-agentic-commerce/AP2@v0.2.0"
@@ -82,10 +84,10 @@ upstream_references:
     note: v0.2.0 is still the latest release, and main after it changes no docs/ap2 file.
   ucp:
     ref: "Universal-Commerce-Protocol/ucp@v2026-08-25"
-    commit: cd78fb38
+    commit: 87dd4b1f
     upstream_stability: merged_release
   x402:
-    ref: "x402-foundation/x402@faa1c694"
+    ref: "x402-foundation/x402@ea17e756"
     branch: main
     upstream_stability: merged_commit
   acp:
@@ -93,20 +95,20 @@ upstream_references:
     branch: main
     upstream_stability: merged_commit
   mpp_charge:
-    ref: "tempoxyz/mpp-specs@782abaeb"
+    ref: "tempoxyz/mpp-specs@69550217"
     branch: main
     locator: draft-httpauth-payment-01
     upstream_stability: draft
-    reverify_by: 2027-01-13
-    reverified_at: 2026-10-15
+    reverify_by: 2027-03-27
+    reverified_at: 2026-12-27
   mpp_authorize:
     ref: "tempoxyz/mpp-specs#226@4b8536cd"
     state: closed_unmerged
     upstream_stability: closed_unmerged
-    reverified_at: 2026-10-15
+    reverified_at: 2026-12-27
     note: >
       PR #226 was closed without merging on 2026-07-29 ("closing this out
-      as it is stale"). No authorize intent exists on main at 782abaeb. Kept as a
+      as it is stale"). No authorize intent exists on main at 69550217. Kept as a
       historical record only, not as a live proposal.
 
 # ----------------------------------------------------------------------
@@ -119,7 +121,7 @@ upstream_references:
 protocol_layers:
   x402:
     layer: settlement
-    schemes: [exact, upto, auth-capture, batch-settlement]
+    schemes: [exact, upto, auth-capture, batch-settlement, clearing]
     settlement_actor: facilitator
     note: >
       In the facilitator-submitted family the client signs a payment
@@ -128,7 +130,11 @@ protocol_layers:
       also defines a client-submitted (payment proof) family, where the
       client submits the payment and /settle validates the proof. Cells
       below describe the facilitator-submitted family. The
-      client-submitted family is not separately classified.
+      client-submitted family is not separately classified. exact also
+      allows optional extra.splits, which divides one payment between
+      several payees in the same settlement. The clearing scheme (v1.0,
+      2026-12-11) settles through an offchain operator and is not
+      classified here.
 
   ap2:
     layer: authorization
@@ -216,7 +222,7 @@ verbs:
         endpoint: "POST /settle"
         status: mapped
         sync: true_initiates_async
-        source: "x402-foundation/x402@faa1c694 specs/schemes/exact/scheme_exact.md, x402-specification-v2.md 7.2 POST /settle"
+        source: "x402-foundation/x402@ea17e756 specs/schemes/exact/scheme_exact.md, x402-specification-v2.md 7.2 POST /settle"
         note: >
           Facilitator-submitted family: the client signs the payment and
           the facilitator's /settle submits it. Settle in x402 exact is
@@ -226,7 +232,7 @@ verbs:
         verb: charge
         params: "extra.paymentFlow: authorization"
         status: mapped
-        source: "x402-foundation/x402@faa1c694 specs/schemes/auth-capture/scheme_auth_capture.md, Lifecycle operations"
+        source: "x402-foundation/x402@ea17e756 specs/schemes/auth-capture/scheme_auth_capture.md, Lifecycle operations"
         note: >
           Reclassified 2026-10-15 from bundled. Scheme v1.1 removed
           extra.autoCapture and names charge as its own lifecycle
@@ -262,10 +268,10 @@ verbs:
         status: bundled
         classification_by: contributor
         upstream_stability: draft
-        reverify_by: 2027-01-13
-        reverified_at: 2026-10-15
+        reverify_by: 2027-03-27
+        reverified_at: 2026-12-27
         basis:
-          source: "tempoxyz/mpp-specs@782abaeb draft-httpauth-payment-01, charge intent (Payment credential in Authorization or Payment-Authorization)"
+          source: "tempoxyz/mpp-specs@69550217 draft-httpauth-payment-01, charge intent (Payment credential in Authorization or Payment-Authorization)"
           observed: >
             The client sends a fulfilled payment credential in the
             Authorization header (or Payment-Authorization when the
@@ -281,7 +287,7 @@ verbs:
         mcp_tool: complete_checkout
         status: mapped
         sync: true_or_accepted_async
-        source: "Universal-Commerce-Protocol/ucp@v2026-08-25 (cd78fb38) docs/specification/shopping/checkout/rest.md + index.md Complete Checkout, POST /checkout-sessions/{id}/complete"
+        source: "Universal-Commerce-Protocol/ucp@v2026-08-25 (87dd4b1f) docs/specification/shopping/checkout/rest.md + index.md Complete Checkout, POST /checkout-sessions/{id}/complete"
         note: >
           Same pattern as ACP. Triggers payment on the merchant's
           payment handler. Completion may finish synchronously (status
@@ -299,7 +305,7 @@ verbs:
         status: bundled
         classification_by: contributor
         basis:
-          source: "x402-foundation/x402@faa1c694 specs/schemes/exact/scheme_exact.md Payment Flow, client signature consumed at /settle"
+          source: "x402-foundation/x402@ea17e756 specs/schemes/exact/scheme_exact.md Payment Flow, client signature consumed at /settle"
           observed: >
             The exact scheme has no separate authorize step; the client's
             signed payment (EIP-3009 or Permit2 on EVM) carries
@@ -313,7 +319,7 @@ verbs:
         verb: authorize
         params: "extra.paymentFlow: escrow (scheme default)"
         status: mapped
-        source: "x402-foundation/x402@faa1c694 specs/schemes/auth-capture/scheme_auth_capture.md, Lifecycle operations (authorize)"
+        source: "x402-foundation/x402@ea17e756 specs/schemes/auth-capture/scheme_auth_capture.md, Lifecycle operations (authorize)"
         note: >
           On-chain escrow lock ("Reserves the client's funds, where they
           are held"). Funds move to the AuthCaptureEscrow contract, not
@@ -343,16 +349,16 @@ verbs:
       mpp:
         status: not_found
         upstream_stability: draft
-        reverify_by: 2027-01-13
-        reverified_at: 2026-10-15
-        source: "tempoxyz/mpp-specs@782abaeb draft-httpauth-payment-01, specs/intents (main)"
+        reverify_by: 2027-03-27
+        reverified_at: 2026-12-27
+        source: "tempoxyz/mpp-specs@69550217 draft-httpauth-payment-01, specs/intents (main)"
         searched:
-          - "tempoxyz/mpp-specs@782abaeb: draft-httpauth-payment-01, specs/intents holds charge-00 and subscription-00 only, no authorize intent on main"
+          - "tempoxyz/mpp-specs@69550217: draft-httpauth-payment-01, specs/intents holds charge-00 and subscription-00 only, no authorize intent on main"
         proposed_in:
           ref: "tempoxyz/mpp-specs#226@4b8536cd"
           state: closed_unmerged
           upstream_stability: closed_unmerged
-          reverified_at: 2026-10-15
+          reverified_at: 2026-12-27
           note: >
             PR #226 proposed an authorize intent separating pre-auth from
             capture. It was closed without merging as stale. It is kept as
@@ -369,7 +375,7 @@ verbs:
         status: delegated
         classification_by: contributor
         basis:
-          source: "Universal-Commerce-Protocol/ucp@v2026-08-25 (cd78fb38) docs/specification/payment/extensions/ap2-mandates.md, dev.ucp.common.payment.ap2_mandate"
+          source: "Universal-Commerce-Protocol/ucp@v2026-08-25 (87dd4b1f) docs/specification/payment/extensions/ap2-mandates.md, dev.ucp.common.payment.ap2_mandate"
           observed: >
             UCP consumes AP2 mandates through the
             dev.ucp.common.payment.ap2_mandate extension (named
@@ -390,7 +396,7 @@ verbs:
         status: bundled
         classification_by: contributor
         basis:
-          source: "x402-foundation/x402@faa1c694 exact scheme, x402-specification-v2.md 7.2 POST /settle"
+          source: "x402-foundation/x402@ea17e756 exact scheme, x402-specification-v2.md 7.2 POST /settle"
           observed: >
             The exact scheme settles once through POST /settle, which
             submits the on-chain transaction in the facilitator-submitted
@@ -403,7 +409,7 @@ verbs:
       x402_auth_capture:
         verb: capture
         status: mapped
-        source: "x402-foundation/x402@faa1c694 specs/schemes/auth-capture/scheme_auth_capture.md, Lifecycle operations (capture)"
+        source: "x402-foundation/x402@ea17e756 specs/schemes/auth-capture/scheme_auth_capture.md, Lifecycle operations (capture)"
         note: >
           "Pays held funds out to the receiver", relayed as a /settle
           call with payload.type capture. Exists only in the escrow flow.
@@ -436,14 +442,19 @@ verbs:
         status: bundled
         classification_by: contributor
         upstream_stability: draft
-        reverify_by: 2027-01-13
-        reverified_at: 2026-10-15
+        reverify_by: 2027-03-27
+        reverified_at: 2026-12-27
         basis:
-          source: "tempoxyz/mpp-specs@782abaeb draft-httpauth-payment-01, Payment-Receipt header"
+          source: "tempoxyz/mpp-specs@69550217 draft-httpauth-payment-01, Payment-Receipt header"
           observed: >
             The server settles upon verifying the Authorization: Payment
             credential and returns confirmation in the Payment-Receipt
-            header.
+            header. If a credential passes validation but the resource no
+            longer exists, the server must not settle and responds 404 or
+            410. This does not apply to a retry answered with the stored
+            response of a request that already succeeded. Payment methods
+            that settle before the credential is presented define their
+            own recovery.
           interpretation: >
             Classified bundled because settle occurs within the same
             exchange as charge, not as a separable step.
@@ -452,7 +463,7 @@ verbs:
         status: delegated
         classification_by: contributor
         basis:
-          source: "Universal-Commerce-Protocol/ucp@v2026-08-25 (cd78fb38) complete_checkout, docs/specification/shopping/order/index.md Order Event Webhook"
+          source: "Universal-Commerce-Protocol/ucp@v2026-08-25 (87dd4b1f) complete_checkout, docs/specification/shopping/order/index.md Order Event Webhook"
           observed: >
             After complete_checkout the merchant payment handler settles;
             UCP receives order state through webhooks.
@@ -468,15 +479,15 @@ verbs:
     mappings:
       x402_exact:
         status: not_found
-        source: "x402-foundation/x402@faa1c694 specs/schemes/exact/scheme_exact.md Payment Flow"
+        source: "x402-foundation/x402@ea17e756 specs/schemes/exact/scheme_exact.md Payment Flow"
         searched:
-          - "x402-foundation/x402@faa1c694: v2 spec exact scheme; facilitator API /settle, /verify, /supported: no refund operation, and the scheme text states this specification defines no refund"
+          - "x402-foundation/x402@ea17e756: v2 spec exact scheme; facilitator API /settle, /verify, /supported: no refund operation, and the scheme text states this specification defines no refund"
         note: No refund mechanism in the exact scheme; settlement is final.
         disputes: []
       x402_auth_capture:
         verb: refund
         status: mapped
-        source: "x402-foundation/x402@faa1c694 specs/schemes/auth-capture/scheme_auth_capture.md, Lifecycle operations (refund, also void and reclaim)"
+        source: "x402-foundation/x402@ea17e756 specs/schemes/auth-capture/scheme_auth_capture.md, Lifecycle operations (refund, also void and reclaim)"
         note: >
           Returns captured funds to the client until extra.refundDeadline,
           with resource-server consent. Also void (pre-capture release)
@@ -511,11 +522,11 @@ verbs:
       mpp:
         status: not_found
         upstream_stability: draft
-        reverify_by: 2027-01-13
-        reverified_at: 2026-10-15
-        source: "tempoxyz/mpp-specs@782abaeb draft-httpauth-payment-01, charge intent (main)"
+        reverify_by: 2027-03-27
+        reverified_at: 2026-12-27
+        source: "tempoxyz/mpp-specs@69550217 draft-httpauth-payment-01, charge intent (main)"
         searched:
-          - "tempoxyz/mpp-specs@782abaeb: draft-httpauth-payment-01 and draft-payment-intent-charge-00: the word refund does not occur in either"
+          - "tempoxyz/mpp-specs@69550217: draft-httpauth-payment-01 and draft-payment-intent-charge-00: the word refund does not occur in either"
         note: >
           The core draft and the charge intent define no refund
           mechanism. The core draft leaves verification and settlement
@@ -528,7 +539,7 @@ verbs:
         status: delegated
         classification_by: contributor
         basis:
-          source: "Universal-Commerce-Protocol/ucp@v2026-08-25 (cd78fb38) docs/specification/shopping/order/rest.md Conformance, permalink_url"
+          source: "Universal-Commerce-Protocol/ucp@v2026-08-25 (87dd4b1f) docs/specification/shopping/order/rest.md Conformance, permalink_url"
           observed: >
             Post-purchase modifications, including refunds, route to the
             business through permalink_url; there is no refund endpoint
@@ -545,9 +556,9 @@ verbs:
     mappings:
       x402_exact:
         status: not_found
-        source: "x402-foundation/x402@faa1c694 exact scheme, x402-specification-v2.md sections 7 and 8, docs/core-concepts/facilitator.md"
+        source: "x402-foundation/x402@ea17e756 exact scheme, x402-specification-v2.md sections 7 and 8, docs/core-concepts/facilitator.md"
         searched:
-          - "x402-foundation/x402@faa1c694: facilitator API /verify (read-only pre-settlement check), /settle, /supported (capability discovery), /discovery/*: no post-settlement status query"
+          - "x402-foundation/x402@ea17e756: facilitator API /verify (read-only pre-settlement check), /settle, /supported (capability discovery), /discovery/*: no post-settlement status query"
         note: >
           No post-settlement status query. POST /verify is a
           pre-settlement validity check, not a state query; GET
@@ -558,9 +569,9 @@ verbs:
         disputes: []
       x402_auth_capture:
         status: not_found
-        source: "x402-foundation/x402@faa1c694 auth-capture scheme, facilitator API"
+        source: "x402-foundation/x402@ea17e756 auth-capture scheme, facilitator API"
         searched:
-          - "x402-foundation/x402@faa1c694: lifecycle operations are /settle calls and no new facilitator endpoint is involved: no query endpoint for escrow state"
+          - "x402-foundation/x402@ea17e756: lifecycle operations are /settle calls and no new facilitator endpoint is involved: no query endpoint for escrow state"
         note: >
           No query endpoint for escrow state. On-chain state is readable
           directly but not via the facilitator API.
@@ -584,11 +595,11 @@ verbs:
       mpp:
         status: not_found
         upstream_stability: draft
-        reverify_by: 2027-01-13
-        reverified_at: 2026-10-15
-        source: "tempoxyz/mpp-specs@782abaeb draft-httpauth-payment-01"
+        reverify_by: 2027-03-27
+        reverified_at: 2026-12-27
+        source: "tempoxyz/mpp-specs@69550217 draft-httpauth-payment-01"
         searched:
-          - "tempoxyz/mpp-specs@782abaeb: draft-httpauth-payment-01: no query operation, Payment-Receipt carries a method-specific reference only"
+          - "tempoxyz/mpp-specs@69550217: draft-httpauth-payment-01: no query operation, Payment-Receipt carries a method-specific reference only"
         note: >
           Stateless per-request protocol for the charge intent. No
           session ID to query; each 402 exchange is independent. The
@@ -601,7 +612,7 @@ verbs:
         mcp_tool: get_checkout / get_order
         status: mapped
         sync: true
-        source: "Universal-Commerce-Protocol/ucp@v2026-08-25 (cd78fb38) checkout + order specs (rest.md, mcp.md), GET /checkout-sessions/{id}, GET /orders/{id}"
+        source: "Universal-Commerce-Protocol/ucp@v2026-08-25 (87dd4b1f) checkout + order specs (rest.md, mcp.md), GET /checkout-sessions/{id}, GET /orders/{id}"
         note: >
           Both checkout and order state are queryable. Richest status
           query surface of the five protocols.
